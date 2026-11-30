@@ -1,0 +1,8 @@
+.godot/
+build/
+.playwright-cli/
+*.apk
+*.aab
+.DS_Store
+tests/tmp_*
+*.keystore

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="Ruleset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/ruleset.gd" id="1_ruleset"]
+
+[resource]
+script = ExtResource("1_ruleset")
+points_per_cell = 1
+line_base = 10
+line_exponent = 2
+perfect_clear_bonus = 300
+combo_cap = 8
+combo_grace = 2
+powerup_points_per_cell = 4

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="Orbiqa Blast banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#223b9b"/>
+      <stop offset="0.55" stop-color="#111d4e"/>
+      <stop offset="1" stop-color="#060a1c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#3d6bff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#3d6bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe67a"/>
+      <stop offset="1" stop-color="#f4a900"/>
+    </linearGradient>
+    <linearGradient id="blockShine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="0.35" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="360" fill="url(#bg)"/>
+  <ellipse cx="360" cy="190" rx="360" ry="260" fill="url(#glow)"/>
+  <ellipse cx="1080" cy="120" rx="300" ry="220" fill="url(#glow)" opacity="0.55"/>
+
+  <g opacity="0.16">
+    <rect x="118" y="42" width="54" height="54" rx="12" fill="#ff5a5f"/>
+    <rect x="1130" y="270" width="42" height="42" rx="10" fill="#28d7d7"/>
+    <rect x="72" y="270" width="34" height="34" rx="8" fill="#9b5cff"/>
+    <rect x="1010" y="34" width="34" height="34" rx="8" fill="#ffc400"/>
+  </g>
+
+  <g opacity="0.10" fill="none" stroke="#b9d0ff" stroke-width="1">
+    <path d="M0 300 L640 0 L900 0 L0 360 Z"/>
+    <path d="M380 360 L980 0 L1120 0 L560 360 Z"/>
+  </g>
+
+  <g transform="translate(92 122)">
+    <rect x="0" y="0" width="76" height="76" rx="16" fill="#ff4d52"/>
+    <rect x="0" y="0" width="76" height="38" rx="16" fill="url(#blockShine)"/>
+    <rect x="84" y="0" width="76" height="76" rx="16" fill="#ffc400"/>
+    <rect x="84" y="0" width="76" height="38" rx="16" fill="url(#blockShine)"/>
+    <rect x="42" y="84" width="76" height="76" rx="16" fill="#22c96b"/>
+    <rect x="42" y="84" width="76" height="38" rx="16" fill="url(#blockShine)"/>
+    <circle cx="184" cy="18" r="5" fill="#ffe27a"/>
+    <path d="M184 6 V30 M172 18 H196" stroke="#ffe27a" stroke-width="2" opacity="0.8"/>
+  </g>
+
+  <g transform="translate(300 116)">
+    <text x="0" y="62" font-family="'Trebuchet MS', 'Segoe UI', Arial, sans-serif" font-size="66" font-weight="700" letter-spacing="3" fill="#0a102a" opacity="0.65">ORBIQA</text>
+    <text x="0" y="62" font-family="'Trebuchet MS', 'Segoe UI', Arial, sans-serif" font-size="66" font-weight="700" letter-spacing="3" fill="#ffffff">ORBIQA</text>
+    <text x="0" y="138" font-family="'Trebuchet MS', 'Segoe UI', Arial, sans-serif" font-size="66" font-weight="700" letter-spacing="3" fill="#0a102a" opacity="0.65">BLAST</text>
+    <text x="0" y="138" font-family="'Trebuchet MS', 'Segoe UI', Arial, sans-serif" font-size="66" font-weight="700" letter-spacing="3" fill="url(#gold)">BLAST</text>
+    <text x="4" y="180" font-family="'Trebuchet MS', 'Segoe UI', Arial, sans-serif" font-size="18" font-weight="600" letter-spacing="4" fill="#b9caff">A BRIGHTER 8×8 BLOCK PUZZLE</text>
+  </g>
+
+  <g transform="translate(920 58)">
+    <rect x="-18" y="-18" width="328" height="244" rx="28" fill="#070d24" opacity="0.75" stroke="#5f86ff" stroke-opacity="0.35"/>
+    <g>
+      <rect x="0" y="0" width="64" height="64" rx="13" fill="#1b2d69"/>
+      <rect x="70" y="0" width="64" height="64" rx="13" fill="#ff4d52"/>
+      <rect x="140" y="0" width="64" height="64" rx="13" fill="#1b2d69"/>
+      <rect x="210" y="0" width="64" height="64" rx="13" fill="#ffc400"/>
+      <rect x="0" y="70" width="64" height="64" rx="13" fill="#1b2d69"/>
+      <rect x="70" y="70" width="64" height="64" rx="13" fill="#22c96b"/>
+      <rect x="140" y="70" width="64" height="64" rx="13" fill="#28d7d7"/>
+      <rect x="210" y="70" width="64" height="64" rx="13" fill="#1b2d69"/>
+      <rect x="0" y="140" width="64" height="64" rx="13" fill="#1b2d69"/>
+      <rect x="70" y="140" width="64" height="64" rx="13" fill="#1b2d69"/>
+      <rect x="140" y="140" width="64" height="64" rx="13" fill="#9b5cff"/>
+      <rect x="210" y="140" width="64" height="64" rx="13" fill="#ff7aa8"/>
+    </g>
+    <g fill="url(#blockShine)">
+      <rect x="0" y="0" width="64" height="30" rx="13"/>
+      <rect x="70" y="0" width="64" height="30" rx="13"/>
+      <rect x="140" y="0" width="64" height="30" rx="13"/>
+      <rect x="210" y="0" width="64" height="30" rx="13"/>
+      <rect x="0" y="70" width="64" height="30" rx="13"/>
+      <rect x="70" y="70" width="64" height="30" rx="13"/>
+      <rect x="140" y="70" width="64" height="30" rx="13"/>
+      <rect x="210" y="70" width="64" height="30" rx="13"/>
+    </g>
+  </g>
+
+  <g fill="#ffffff">
+    <circle cx="816" cy="110" r="2" opacity="0.6"/>
+    <circle cx="1238" cy="160" r="2" opacity="0.5"/>
+    <circle cx="868" cy="300" r="1.5" opacity="0.4"/>
+  </g>
+  <rect x="0" y="0" width="1280" height="2" fill="#8fb2ff" opacity="0.35"/>
+  <rect x="0" y="358" width="1280" height="2" fill="#8fb2ff" opacity="0.18"/>
+</svg>
