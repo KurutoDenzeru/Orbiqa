@@ -3,6 +3,8 @@ extends CanvasLayer
 
 signal pause_pressed
 signal restart_pressed
+signal restart_confirmed
+signal rotate_pressed
 signal resume_pressed
 signal quit_pressed
 signal settings_pressed
@@ -13,23 +15,33 @@ signal color_changed(value: bool)
 signal fullscreen_changed(value: bool)
 signal haptics_changed(value: bool)
 signal undo_pressed
+signal tutorial_continued
+signal tutorial_skipped
 signal quit_confirmed
+signal summary_quit
 
 var score_label: Label
 var best_label: Label
 var combo_label: Label
 var gain_label: Label
 var grid_label: Label
-var banner_label: Label
+var powerup_label: Label
+var difficulty_label: Label
+var announcement: AnnouncementPopup
 var pause_button: TextureButton
 var undo_button: Button
+var rotate_button: Button
 var game_over_overlay: CenterContainer
 var game_over_stats: Label
 var again_button: Button
+var name_edit: LineEdit
+var save_score_button: Button
+var score_saved_label: Label
 var pause_overlay: CenterContainer
 var resume_button: Button
 var combo_pips: ComboPips
 var settings: SettingsPanel
+var tutorial: TutorialCard
 var hint_box: HBoxContainer
 var pad_hint: HBoxContainer
 var key_hint: VBoxContainer
@@ -39,17 +51,36 @@ var text_hint: Label
 var pad_icons: Array[TextureRect] = []
 var pad_type := "xbox"
 var _applied_pad_type := ""
+var _pad_textures: Dictionary = {}
 
 var quit_dialog: ConfirmDialog
+var restart_dialog: ConfirmDialog
 
 const PAD_ICONS := {
+	"xbox": [
+		"res://assets/art/control_pack/xbox/dpad.png",
+		"res://assets/art/control_pack/xbox/a.png",
+		"res://assets/art/control_pack/xbox/b.png",
+		"res://assets/art/control_pack/xbox/x.png",
+		"res://assets/art/control_pack/xbox/y.png",
+	],
+	"playstation": [
+		"res://assets/art/control_pack/ps5/dpad.png",
+		"res://assets/art/control_pack/ps5/cross.png",
+		"res://assets/art/control_pack/ps5/circle.png",
+		"res://assets/art/control_pack/ps5/square.png",
+		"res://assets/art/control_pack/ps5/triangle.png",
+	],
+	"nintendo": ["switch_dpad_all", "switch_button_b", "switch_button_a", "xbox_button_y", "xbox_button_x"],
+}
+
+const PAD_FALLBACK := {
 	"xbox": ["xbox_dpad_all", "xbox_button_a", "xbox_button_b", "xbox_button_x", "xbox_button_y"],
 	"playstation": ["playstation_dpad_all", "playstation_button_cross", "playstation_button_circle", "playstation_button_square", "playstation_button_triangle"],
 	"nintendo": ["switch_dpad_all", "switch_button_b", "switch_button_a", "xbox_button_y", "xbox_button_x"],
 }
 
 var _gain_tween: Tween
-var _banner_tween: Tween
 var _gain_y := 198.0
 var _font: Font
 var _font_bold: Font
@@ -62,6 +93,15 @@ var _pause_panel: PanelContainer
 var _game_over_panel: PanelContainer
 var _pause_bg: Panel
 var _hint_bg: Panel
+var _mobile_bg: Panel
+var _show_rotate_button := true
+var _large_touch_targets := true
+var _left_handed := false
+var _game_over_title: Label
+var _game_over_quit_button: Button
+var _summary_stats: Dictionary = {}
+var _summary_quitting := false
+var _summary_saved := false
 
 
 func _ready() -> void:
@@ -129,11 +169,22 @@ func _ready() -> void:
 	grid_label.text = "GRID 8x8"
 	if _font_bold != null:
 		grid_label.add_theme_font_override("font", _font_bold)
+	powerup_label = _label(root, Rect2(0, 104, 220, 22), 15, Color(0.55, 0.90, 1.0, 0.90))
+	powerup_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	powerup_label.text = ""
+	difficulty_label = _label(root, Rect2(18, 88, 170, 22), 15, Color(1.0, 0.62, 0.42, 0.95))
+	difficulty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	difficulty_label.text = ""
 
 	_hint_bg = Panel.new()
 	_hint_bg.add_theme_stylebox_override("panel", _glass_style(Color(0.035, 0.06, 0.16, 0.62), Color(0.40, 0.64, 1.0, 0.18), 18))
 	_hint_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_hint_bg)
+	_mobile_bg = Panel.new()
+	_mobile_bg.add_theme_stylebox_override("panel", _glass_style(Color(0.035, 0.06, 0.16, 0.86), Color(0.40, 0.64, 1.0, 0.26), 20))
+	_mobile_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mobile_bg.visible = false
+	root.add_child(_mobile_bg)
 	_build_hint_bar(root)
 
 	_pause_bg = Panel.new()
@@ -179,16 +230,38 @@ func _ready() -> void:
 	undo_button.pressed.connect(func(): undo_pressed.emit())
 	root.add_child(undo_button)
 
+	rotate_button = Button.new()
+	rotate_button.clip_text = false
+	rotate_button.custom_minimum_size = Vector2(120, 52)
+	rotate_button.size = Vector2(120, 52)
+	rotate_button.text = "ROTATE"
+	rotate_button.focus_mode = Control.FOCUS_NONE
+	rotate_button.tooltip_text = "Rotate the selected piece"
+	rotate_button.add_theme_font_size_override("font_size", 18)
+	if _font_bold != null:
+		rotate_button.add_theme_font_override("font", _font_bold)
+	rotate_button.add_theme_color_override("font_color", Palette.TEXT)
+	rotate_button.add_theme_stylebox_override("normal", _glass_button_style(Color(0.04, 0.07, 0.18, 0.78), Color(0.42, 0.68, 1.0, 0.30), 14))
+	rotate_button.add_theme_stylebox_override("hover", _glass_button_style(Color(0.10, 0.18, 0.38, 0.92), Color(0.60, 0.82, 1.0, 0.62), 14))
+	rotate_button.add_theme_stylebox_override("pressed", _glass_button_style(Color(0.03, 0.06, 0.16, 0.92), Color(0.42, 0.68, 1.0, 0.50), 14))
+	rotate_button.add_theme_stylebox_override("focus", _glass_button_style(Color(0.10, 0.18, 0.38, 0.55), Color(0.65, 0.86, 1.0, 0.95), 14))
+	rotate_button.add_theme_stylebox_override("disabled", _glass_button_style(Color(0.03, 0.05, 0.12, 0.55), Color(0.30, 0.40, 0.60, 0.18), 14))
+	rotate_button.disabled = true
+	rotate_button.visible = false
+	rotate_button.pressed.connect(func(): rotate_pressed.emit())
+	root.add_child(rotate_button)
+
+	announcement = AnnouncementPopup.new()
+	root.add_child(announcement)
+	announcement.set_layout(get_viewport().get_visible_rect().size)
 	_build_game_over(root)
 	_build_pause(root)
 	quit_dialog = ConfirmDialog.new()
 	root.add_child(quit_dialog)
 	quit_dialog.confirmed.connect(func(): quit_confirmed.emit())
-	banner_label = _label(root, Rect2(0, 250, 540, 42), 24, Palette.GOLD)
-	banner_label.visible = false
-	banner_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.45))
-	banner_label.add_theme_constant_override("shadow_offset_y", 3)
-
+	restart_dialog = ConfirmDialog.new()
+	root.add_child(restart_dialog)
+	restart_dialog.confirmed.connect(func(): restart_confirmed.emit())
 	settings = SettingsPanel.new()
 	root.add_child(settings)
 	settings.music_changed.connect(func(value): music_volume_changed.emit(value))
@@ -197,6 +270,13 @@ func _ready() -> void:
 	settings.color_changed.connect(func(value): color_changed.emit(value))
 	settings.fullscreen_changed.connect(func(value): fullscreen_changed.emit(value))
 	settings.haptics_changed.connect(func(value): haptics_changed.emit(value))
+	settings.touch_targets_changed.connect(func(value): set_mobile_options(value, _show_rotate_button, _left_handed))
+	settings.rotate_button_changed.connect(func(value): set_mobile_options(_large_touch_targets, value, _left_handed))
+	settings.left_handed_changed.connect(func(value): set_mobile_options(_large_touch_targets, _show_rotate_button, value))
+	tutorial = TutorialCard.new()
+	root.add_child(tutorial)
+	tutorial.continued.connect(func(): tutorial_continued.emit())
+	tutorial.skipped.connect(func(): tutorial_skipped.emit())
 
 
 func layout(viewport: Vector2, landscape: bool, safe: Rect2 = Rect2()) -> void:
@@ -228,15 +308,26 @@ func layout(viewport: Vector2, landscape: bool, safe: Rect2 = Rect2()) -> void:
 	pause_button.position = Vector2(left + width - 62.0, top + 12.0)
 	_pause_bg.position = Vector2(left + width - 66.0, top + 8.0)
 	_pause_bg.size = Vector2(52.0, 52.0)
+	var mobile := OS.has_feature("mobile")
 	var action_width := clampf(width * 0.22, 112.0, 144.0)
-	undo_button.position = Vector2(left + width - action_width - 12.0, top + 62.0)
-	undo_button.size = Vector2(action_width, 38.0)
+	if mobile:
+		_layout_mobile_dock(left, width, bottom)
+	else:
+		undo_button.position = Vector2(left + width - action_width - 12.0, top + 62.0)
+		undo_button.size = Vector2(action_width, 38.0)
+		rotate_button.visible = false
+		_mobile_bg.visible = false
+	_hint_bg.visible = not mobile
+	hint_box.visible = not mobile
 	_grid_bg.position = Vector2(left + 6.0, top + 54.0)
 	_grid_bg.size = Vector2(136.0, 30.0)
 	grid_label.position = Vector2(left + 18.0, top + 57.0)
 	grid_label.size = Vector2(116.0, 24.0)
-	banner_label.position = Vector2(left, top + (88.0 if landscape else 130.0))
-	banner_label.size = Vector2(width, 42.0)
+	difficulty_label.position = Vector2(left + 18.0, top + 84.0)
+	difficulty_label.size = Vector2(170.0, 22.0)
+	powerup_label.position = Vector2(left + width - 232.0, top + 104.0)
+	powerup_label.size = Vector2(220.0, 22.0)
+	announcement.set_layout(viewport)
 	var hint_width := clampf(width * 0.86, 520.0, 820.0)
 	hint_width = minf(hint_width, width - 20.0)
 	var hint_scale := clampf(width / 540.0, 1.0, 1.35)
@@ -456,7 +547,7 @@ func _refresh_key_hint() -> void:
 
 func _pad_hint_item(text: String) -> void:
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(26, 26)
+	icon.custom_minimum_size = Vector2(30, 30)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -482,12 +573,30 @@ func _apply_pad_icons() -> void:
 		return
 	_applied_pad_type = pad_type
 	var names: Array = PAD_ICONS.get(pad_type, PAD_ICONS["xbox"])
+	var fallback: Array = PAD_FALLBACK.get(pad_type, PAD_FALLBACK["xbox"])
 	for i in mini(pad_icons.size(), names.size()):
-		var path := "res://assets/art/prompts/%s.png" % names[i]
+		var path := String(names[i])
 		if not ResourceLoader.exists(path):
-			path = "res://assets/art/prompts/%s.svg" % names[i]
-		pad_icons[i].texture = load(path)
+			path = "res://assets/art/prompts/%s.png" % fallback[i]
+		if not ResourceLoader.exists(path):
+			path = "res://assets/art/prompts/%s.svg" % fallback[i]
+		pad_icons[i].texture = _pad_texture(path)
 
+
+
+func _pad_texture(path: String) -> Texture2D:
+	if _pad_textures.has(path):
+		return _pad_textures[path]
+	var art: Texture2D = load(path) as Texture2D
+	if art == null:
+		return null
+	var img := art.get_image()
+	var used := img.get_used_rect() if img != null else Rect2i(Vector2i.ZERO, Vector2i(art.get_size()))
+	var atlas := AtlasTexture.new()
+	atlas.atlas = art
+	atlas.region = Rect2(used)
+	_pad_textures[path] = atlas
+	return atlas
 
 
 func _label(parent: Control, rect: Rect2, font_size: int, color: Color) -> Label:
@@ -575,13 +684,37 @@ func _build_game_over(parent: Node) -> void:
 	title.text = "Game Over"
 	if _font_bold != null:
 		title.add_theme_font_override("font", _font_bold)
+	_game_over_title = title
 	game_over_stats = _label(box, Rect2(0, 0, 320, 140), 20, Palette.TEXT_DIM)
 	game_over_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	box.add_child(name_row)
+	var name_label := _label(name_row, Rect2(0, 0, 64, 34), 18, Palette.TEXT_DIM)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	name_label.text = "NAME"
+	name_edit = LineEdit.new()
+	name_edit.max_length = 12
+	name_edit.placeholder_text = "Player"
+	name_edit.custom_minimum_size = Vector2(0, 34)
+	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_edit.add_theme_font_size_override("font_size", 18)
+	if _font != null:
+		name_edit.add_theme_font_override("font", _font)
+	name_edit.add_theme_color_override("font_color", Palette.TEXT)
+	name_edit.add_theme_color_override("font_placeholder_color", Color(0.55, 0.66, 0.92, 0.55))
+	name_edit.add_theme_stylebox_override("normal", _glass_style(Color(0.04, 0.07, 0.18, 0.92), Color(0.42, 0.68, 1.0, 0.40), 10))
+	name_edit.add_theme_stylebox_override("focus", _glass_style(Color(0.07, 0.12, 0.28, 0.95), Color(0.65, 0.86, 1.0, 0.90), 10))
+	name_row.add_child(name_edit)
+	save_score_button = _button(box, "Save score", Rect2(0, 0, 240, 40))
+	save_score_button.pressed.connect(_save_score)
+	score_saved_label = _label(box, Rect2(0, 0, 320, 24), 17, Palette.PREVIEW_OK)
+	score_saved_label.visible = false
 	again_button = _button(box, "Play Again", Rect2(0, 0, 240, 52))
 	again_button.pressed.connect(func(): restart_pressed.emit())
-	var quit_button := _button(box, "Quit", Rect2(0, 0, 240, 44))
-	quit_button.pressed.connect(func(): quit_pressed.emit())
-	for button in [again_button, quit_button]:
+	_game_over_quit_button = _button(box, "Quit", Rect2(0, 0, 240, 44))
+	_game_over_quit_button.pressed.connect(_on_game_over_quit)
+	for button in [again_button, _game_over_quit_button]:
 		button.custom_minimum_size.x = 0.0
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
@@ -623,23 +756,42 @@ func set_grid(value: int) -> void:
 	_pop(grid_label)
 
 
+func set_difficulty(tier: int) -> void:
+	if difficulty_label == null:
+		return
+	difficulty_label.text = "" if tier <= 0 else "PRESSURE %d" % tier
+	difficulty_label.visible = tier > 0
+
+
+func set_powerup_status(until_next: int, queued: int, active: int = 0) -> void:
+	if powerup_label == null:
+		return
+	var text := "POWER %d/4" % active
+	if queued > 0:
+		text += "  +%dQ" % queued
+	if until_next > 0:
+		text += "  %dL" % until_next
+	powerup_label.text = text
+
+
 func show_banner(text: String, color: Color = Palette.GOLD) -> void:
-	if banner_label == null:
-		return
-	if combo_label != null and combo_label.visible:
-		return
-	banner_label.text = text
-	banner_label.add_theme_color_override("font_color", color)
-	banner_label.visible = true
-	banner_label.modulate.a = 1.0
-	banner_label.scale = Vector2.ONE
-	banner_label.pivot_offset = banner_label.size * 0.5
-	if _banner_tween != null and _banner_tween.is_valid():
-		_banner_tween.kill()
-	_banner_tween = create_tween()
-	_banner_tween.tween_interval(1.15)
-	_banner_tween.tween_property(banner_label, "modulate:a", 0.0, 0.45)
-	_banner_tween.tween_callback(func(): banner_label.visible = false)
+	if announcement != null:
+		announcement.show_message(text, color)
+
+
+func show_tutorial_prompt(step: int, total: int, title: String, body: String, hint: String) -> void:
+	if tutorial != null:
+		tutorial.show_prompt(step, total, title, body, hint)
+
+
+func show_tutorial_powerups() -> void:
+	if tutorial != null:
+		tutorial.show_powerups()
+
+
+func hide_tutorial() -> void:
+	if tutorial != null:
+		tutorial.hide_all()
 
 
 func show_quit_confirm(message: String = "Your score, lines, and field powerup use are saved. The current run will end.") -> void:
@@ -648,15 +800,32 @@ func show_quit_confirm(message: String = "Your score, lines, and field powerup u
 	quit_dialog.open("Quit this run?", message, "Quit run", "Keep playing")
 
 
+func show_restart_confirm(message: String = "The current run will end and a new board will start.") -> void:
+	if restart_dialog == null:
+		return
+	restart_dialog.open("Restart this run?", message, "Restart", "Keep playing")
+
+
 func hide_quit_confirm() -> void:
 	if quit_dialog != null:
 		quit_dialog.visible = false
+
+
+func hide_restart_confirm() -> void:
+	if restart_dialog != null:
+		restart_dialog.visible = false
 
 
 func is_modal_open() -> bool:
 	if settings != null and settings.visible:
 		return true
 	if quit_dialog != null and quit_dialog.visible:
+		return true
+	if restart_dialog != null and restart_dialog.visible:
+		return true
+	if tutorial != null and tutorial.is_modal_open():
+		return true
+	if game_over_overlay != null and game_over_overlay.visible:
 		return true
 	return false
 
@@ -686,6 +855,50 @@ func set_undo_available(value: bool) -> void:
 		undo_button.disabled = not value
 
 
+func set_rotate_available(value: bool) -> void:
+	if rotate_button != null:
+		rotate_button.disabled = not value
+
+
+func set_mobile_options(large: bool, show_rotate: bool, left_handed: bool) -> void:
+	_large_touch_targets = large
+	_show_rotate_button = show_rotate
+	_left_handed = left_handed
+	if rotate_button != null:
+		rotate_button.add_theme_font_size_override("font_size", 20 if large else 18)
+	if undo_button != null:
+		undo_button.add_theme_font_size_override("font_size", 20 if large else 18)
+
+
+func _layout_mobile_dock(left: float, width: float, bottom: float) -> void:
+	_mobile_bg.visible = true
+	rotate_button.visible = _show_rotate_button
+	var bar_width := minf(width - 16.0, 560.0)
+	var bar_height := 92.0 if _large_touch_targets else 78.0
+	var bar_x := left + (width - bar_width) * 0.5
+	var bar_y := bottom - bar_height - 10.0
+	_mobile_bg.position = Vector2(bar_x, bar_y)
+	_mobile_bg.size = Vector2(bar_width, bar_height)
+	var button_w := 150.0 if _large_touch_targets else 126.0
+	var button_h := 62.0 if _large_touch_targets else 52.0
+	var y := bar_y + (bar_height - button_h) * 0.5
+	var gap := 14.0
+	var center_x := left + width * 0.5
+	if _show_rotate_button:
+		var left_x := center_x - button_w - gap * 0.5
+		var right_x := center_x + gap * 0.5
+		if _left_handed:
+			rotate_button.position = Vector2(left_x, y)
+			undo_button.position = Vector2(right_x, y)
+		else:
+			undo_button.position = Vector2(left_x, y)
+			rotate_button.position = Vector2(right_x, y)
+		rotate_button.size = Vector2(button_w, button_h)
+	else:
+		undo_button.position = Vector2(center_x - button_w * 0.5, y)
+	undo_button.size = Vector2(button_w, button_h)
+
+
 func set_score(value: int) -> void:
 	var next := str(value)
 	if score_label.text == next:
@@ -707,10 +920,6 @@ func set_best(value: int) -> void:
 
 func set_combo(value: int, non_clear: int = 0, grace: int = 2) -> void:
 	if value >= 1:
-		if banner_label != null and banner_label.visible:
-			if _banner_tween != null and _banner_tween.is_valid():
-				_banner_tween.kill()
-			banner_label.visible = false
 		combo_label.text = "COMBO x%d" % value
 		combo_label.visible = true
 		combo_pips.visible = true
@@ -764,12 +973,68 @@ func set_placement_hint(valid: bool, dragging: bool = true) -> void:
 
 
 func show_game_over(stats: Dictionary) -> void:
+	_summary_quitting = false
+	_open_summary(stats, "Game Over")
+
+
+func show_run_summary(stats: Dictionary) -> void:
+	_summary_quitting = true
+	_open_summary(stats, "Run Summary")
+
+
+func _open_summary(stats: Dictionary, title_text: String) -> void:
+	_summary_stats = stats.duplicate()
+	_summary_saved = false
+	pause_overlay.visible = false
+	pause_button.focus_mode = Control.FOCUS_NONE
+	_game_over_title.text = title_text
 	game_over_stats.text = "Score %d\nBest %d\nLines %d\nBest Combo x%d\nGrid %dx%d" % [
 		int(stats["score"]), int(stats["best"]), int(stats["lines"]), int(stats["combo"]),
 		int(stats.get("grid", 8)), int(stats.get("grid", 8)),
 	]
+	var saved_name := String(SaveData.load_game().get("last_name", "Player"))
+	name_edit.text = saved_name
+	name_edit.editable = true
+	save_score_button.disabled = false
+	score_saved_label.visible = false
+	again_button.visible = not _summary_quitting
+	if _summary_quitting:
+		name_edit.grab_focus()
+	else:
+		again_button.grab_focus()
 	game_over_overlay.visible = true
-	again_button.grab_focus()
+
+
+func _save_score() -> void:
+	if _summary_saved:
+		return
+	var player_name := LeaderboardStore.sanitize_name(name_edit.text)
+	var entry := {
+		"name": player_name,
+		"score": int(_summary_stats.get("score", 0)),
+		"lines": int(_summary_stats.get("lines", 0)),
+		"combo": int(_summary_stats.get("combo", 0)),
+		"grid": int(_summary_stats.get("grid", 8)),
+		"date": Time.get_datetime_string_from_system(),
+		"seed": int(SaveData.load_game().get("last_seed", 0)),
+	}
+	if not LeaderboardStore.add_entry(entry):
+		score_saved_label.text = "Could not save score"
+		score_saved_label.visible = true
+		return
+	SaveData.save_game({"last_name": name})
+	_summary_saved = true
+	name_edit.editable = false
+	save_score_button.disabled = true
+	score_saved_label.text = "Saved as %s" % name
+	score_saved_label.visible = true
+
+
+func _on_game_over_quit() -> void:
+	if _summary_quitting:
+		summary_quit.emit()
+	else:
+		quit_pressed.emit()
 
 
 func show_pause() -> void:
@@ -783,6 +1048,7 @@ func hide_panels() -> void:
 	pause_overlay.visible = false
 	pause_button.focus_mode = Control.FOCUS_ALL
 	hide_quit_confirm()
+	hide_restart_confirm()
 	if settings != null and settings.visible:
 		settings.close()
 	var focus := get_viewport().gui_get_focus_owner()

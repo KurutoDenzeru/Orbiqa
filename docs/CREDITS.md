@@ -6,7 +6,12 @@
 
 ## Art
 
-- Kenney Input Prompts (Xbox, PlayStation, and Switch sets). Source: `https://kenney.nl/assets/input-prompts`. License: CC0 1.0. Full text: `assets/art/prompts/LICENSE.txt`. Glyphs for the gamepad hint bar and the full controller silhouettes and keycap art in the Controls tab. X/Y and PlayStation square/triangle glyphs are original additions in the same style.
+- Kenney Input Prompts (Xbox, PlayStation, and Switch sets). Source: `https://kenney.nl/assets/input-prompts`. License: CC0 1.0. Full text: `assets/art/prompts/LICENSE.txt`. Glyphs for the gamepad hint bar and the fallback controller silhouettes and keycap art in the Controls tab. X/Y and PlayStation square/triangle glyphs are original additions in the same style.
+- Pixlyee Control Pack. Source: user-supplied `Control Pack By Pixlyee`.
+  Project use is allowed. The license forbids redistribution of original or edited icons.
+  The files stay in `assets/art/control_pack/` and are excluded from the public repository.
+  Used for Xbox and PlayStation controller parts plus the keyboard preview.
+  Nintendo uses the Kenney fallback because the pack has no Switch art.
 
 ## Plugins
 

@@ -16,10 +16,11 @@ The replacement is deliberately simple:
 
 ## Display settings
 
-The Settings panel has a **Graphics** tab:
+The Settings panel has a **Display** tab:
 
 | Setting | Options | Default |
 |---|---|---|
+| Fullscreen | On, Off | Off on desktop |
 | Anti-aliasing | Off, 2× MSAA, 4× MSAA | 2× MSAA |
 | Sharpening | Off, Subtle, Crisp | Subtle |
 | Textures | Smooth, Crisp | Smooth |

@@ -58,12 +58,13 @@ flowchart TB
 | `scripts/game/board_view.gd` | Board frame, grid, blocks, placement preview, and field powerup badges. |
 | `scripts/game/tray_view.gd` | Tray shelf, piece wells, and hover state. |
 | `scripts/game/piece_view.gd` | One piece, reused by the tray and the drag ghost. |
-| `scripts/game/hud.gd` | Score, best, combo, pause, game over, and settings entry. |
+| `scripts/game/hud.gd` | Score, best, combo, pause, game over, settings entry, and tutorial prompts. |
 | `scripts/game/fx_layer.gd` | Dust, rings, bursts, native glow pulses, screen flash, and shake. |
 | `scripts/ui/settings_panel.gd` | Tabbed audio, display, graphics, accessibility, and control settings. |
+| `scripts/ui/tutorial_card.gd` | Guided steps and the five-powerup gallery for How to Play. |
 | `scripts/ui/statistics_panel.gd` | Best runs, grid, perfect clears, and powerup use. |
 | `scripts/ui/confirm_dialog.gd` | The Quit Run confirmation. |
-| `scripts/ui/main_menu.gd` | Animated title screen, statistics, and settings. |
+| `scripts/ui/main_menu.gd` | Animated title screen, How to Play, statistics, and settings. |
 | `scripts/autoload/audio.gd` | Procedural music, layered effects, buses, reverb, and a limiter. |
 | `scripts/autoload/bindings.gd` | Keyboard, controller, and stick bindings. |
 | `scripts/autoload/graphics.gd` | MSAA, texture filtering, sharpening, and vignette. |

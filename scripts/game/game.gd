@@ -53,13 +53,23 @@ var game_over := false
 var pause_on_focus_loss := true
 var settings_open := false
 var _powerup_line_milestone := 0
+var _powerup_queue: Array[StringName] = []
+var difficulty_tier := 0
 var _run_recorded := false
 var _undo_state: Dictionary = {}
 var _drop_animating := false
 var _drop_tween: Tween
 
 const GRID_STEPS := [1500, 5000]
-const POWERUP_LINE_STEP := 5
+const DIFFICULTY_STEPS := [0, 1500, 5000, 8000, 12000, 18000]
+const POWERUP_LINE_STEP := 3
+const MAX_ACTIVE_POWERUPS := 4
+
+static var request_tutorial := false
+var tutorial_active := false
+var tutorial_step := 0
+var tutorial_tray: Array[PieceShape] = []
+var _tutorial_finish_pending := false
 
 
 func _ready() -> void:
@@ -119,11 +129,16 @@ func _ready() -> void:
 	hud.layer = 2
 	add_child(hud)
 	hud.pause_pressed.connect(toggle_pause)
-	hud.restart_pressed.connect(start_run)
+	hud.restart_pressed.connect(_on_restart_requested)
+	hud.restart_confirmed.connect(start_run)
+	hud.rotate_pressed.connect(_on_rotate_pressed)
 	hud.resume_pressed.connect(toggle_pause)
 	hud.quit_pressed.connect(_on_quit)
 	hud.undo_pressed.connect(_use_undo)
+	hud.tutorial_continued.connect(_on_tutorial_continued)
+	hud.tutorial_skipped.connect(_on_tutorial_skipped)
 	hud.quit_confirmed.connect(_on_quit_confirmed)
+	hud.summary_quit.connect(_on_summary_quit)
 	hud.music_volume_changed.connect(_on_music_volume)
 	hud.sfx_volume_changed.connect(_on_sfx_volume)
 	hud.motion_changed.connect(_on_motion)
@@ -136,6 +151,9 @@ func _ready() -> void:
 	hud.settings.anti_aliasing_changed.connect(_on_anti_aliasing)
 	hud.settings.sharpening_changed.connect(_on_sharpening)
 	hud.settings.texture_filter_changed.connect(_on_texture_filter)
+	hud.settings.touch_targets_changed.connect(_on_large_touch_targets)
+	hud.settings.rotate_button_changed.connect(_on_show_rotate_button)
+	hud.settings.left_handed_changed.connect(_on_left_handed)
 
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	var pads := Input.get_connected_joypads()
@@ -144,7 +162,11 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	_load_save()
-	start_run()
+	if request_tutorial:
+		request_tutorial = false
+		start_tutorial()
+	else:
+		start_run()
 
 
 func _layout() -> void:
@@ -243,6 +265,7 @@ func _apply_settings() -> void:
 		board_view.refresh()
 	if tray_view != null and not tray.is_empty():
 		tray_view.set_pieces(tray)
+	_apply_mobile_options()
 	var graphics := get_node_or_null("/root/Graphics")
 	if graphics != null:
 		graphics.apply(save_data)
@@ -298,7 +321,52 @@ func _on_texture_filter(value: int) -> void:
 		graphics.apply(save_data)
 
 
+func _on_large_touch_targets(value: bool) -> void:
+	save_data["large_touch_targets"] = value
+	_apply_mobile_options()
+
+
+func _on_show_rotate_button(value: bool) -> void:
+	save_data["show_rotate_button"] = value
+	_apply_mobile_options()
+
+
+func _on_left_handed(value: bool) -> void:
+	save_data["left_handed"] = value
+	_apply_mobile_options()
+
+
+func _apply_mobile_options() -> void:
+	if hud == null:
+		return
+	hud.set_mobile_options(
+		bool(save_data.get("large_touch_targets", true)),
+		bool(save_data.get("show_rotate_button", true)),
+		bool(save_data.get("left_handed", false))
+	)
+	_layout()
+
+
+func _on_restart_requested() -> void:
+	if hud != null:
+		hud.show_restart_confirm()
+
+
+func _on_rotate_pressed() -> void:
+	if selected_index >= 0:
+		_rotate_piece(selected_index)
+	else:
+		hud.show_banner("SELECT A PIECE TO ROTATE", Palette.TEXT_DIM)
+		_play_sound("invalid")
+
+
 func start_run() -> void:
+	tutorial_active = false
+	tutorial_step = 0
+	tutorial_tray.clear()
+	_tutorial_finish_pending = false
+	if hud != null:
+		hud.hide_tutorial()
 	board.reset(8)
 	scoring.reset()
 	powerups.reset()
@@ -307,10 +375,15 @@ func start_run() -> void:
 	paused = false
 	settings_open = false
 	_powerup_line_milestone = 0
+	_powerup_queue.clear()
+	difficulty_tier = 0
+	generator.set_difficulty(0)
+	scoring.combo_grace_override = -1
 	_run_recorded = false
 	_undo_state = {}
 	_cancel_drop_animation()
 	hud.set_undo_available(false)
+	hud.set_rotate_available(false)
 	_stop_combo_audio()
 	_drop_selection()
 	_deal_tray()
@@ -320,13 +393,145 @@ func start_run() -> void:
 	hud.set_best(best_score)
 	hud.set_combo(0)
 	hud.set_grid(board.size)
+	hud.set_difficulty(0)
+	hud.set_powerup_status(POWERUP_LINE_STEP, 0, 0)
 	_update_hint()
 	_layout()
 
 
 func _deal_tray() -> void:
+	if tutorial_active:
+		tray = tutorial_tray.duplicate()
+		tray_view.set_pieces(tray)
+		return
 	tray = generator.next_tray(board)
 	tray_view.set_pieces(tray)
+
+
+func start_tutorial() -> void:
+	start_run()
+	tutorial_active = true
+	tutorial_step = 1
+	_run_recorded = true
+	scoring.reset()
+	powerups.reset()
+	_powerup_queue.clear()
+	_powerup_line_milestone = 0
+	_undo_state = {}
+	board.reset(8)
+	var square := PieceShape.make(
+		&"tutorial_square",
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		1.0,
+		4
+	)
+	tray = [square]
+	tutorial_tray = tray.duplicate()
+	tray_view.set_pieces(tray)
+	tray_view.set_hover(0)
+	board_view.refresh()
+	selected_index = -1
+	game_over = false
+	paused = false
+	hud.hide_panels()
+	hud.set_score(0)
+	hud.set_best(best_score)
+	hud.set_combo(0)
+	hud.set_grid(board.size)
+	hud.set_powerup_status(0, 0, 0)
+	hud.set_undo_available(false)
+	hud.set_rotate_available(false)
+	hud.show_tutorial_prompt(1, 4, "Place a piece", "Tap the piece, then tap a cell. Or drag it into place.", "Any open space works.")
+	_layout()
+	_update_hint()
+
+
+func _tutorial_on_first_place() -> void:
+	if not tutorial_active or tutorial_step != 1:
+		return
+	tutorial_step = 2
+	tutorial_tray.clear()
+	_undo_state = {}
+	hud.set_undo_available(false)
+	hud.show_banner("NICE!", Color(0.55, 0.90, 1.0))
+	get_tree().create_timer(0.55).timeout.connect(_setup_tutorial_rotate)
+
+
+func _setup_tutorial_rotate() -> void:
+	if not tutorial_active or tutorial_step != 2:
+		return
+	board.reset(8)
+	for y in 7:
+		for x in 8:
+			if x != y:
+				board.set_cell(x, y, 1 + ((x + y * 2) % 6))
+	board.set_cell(7, 0, 0)
+	for x in 5:
+		board.set_cell(x, 7, 1 + ((x + 2) % 6))
+	var line := PieceShape.make(
+		&"tutorial_line",
+		[Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)],
+		1.0,
+		6
+	)
+	tray = [line]
+	tutorial_tray = tray.duplicate()
+	tray_view.set_pieces(tray)
+	tray_view.set_hover(0)
+	board_view.refresh()
+	selected_index = -1
+	_undo_state = {}
+	hud.set_undo_available(false)
+	hud.set_rotate_available(false)
+	hud.show_tutorial_prompt(2, 4, "Rotate and clear", "Select the piece, rotate it, then fill the bottom gap.", "Press T, tap the piece again, or use ROTATE. Fill a full row to clear it.")
+	_layout()
+	_update_hint()
+
+
+func _tutorial_on_line_clear() -> void:
+	if not tutorial_active or tutorial_step != 2:
+		return
+	tutorial_step = 3
+	tutorial_tray.clear()
+	hud.set_undo_available(false)
+	hud.show_banner("LINE CLEAR!", Color(0.55, 0.90, 1.0))
+	get_tree().create_timer(0.75).timeout.connect(_show_tutorial_powerups)
+
+
+func _show_tutorial_powerups() -> void:
+	if tutorial_active and tutorial_step == 3:
+		hud.show_tutorial_powerups()
+
+
+func _on_tutorial_continued() -> void:
+	if not tutorial_active or tutorial_step != 3:
+		return
+	tutorial_step = 4
+	hud.show_tutorial_prompt(4, 4, "Undo a move", "Tap UNDO to take back the line clear.", "Undo restores the board, tray, and score.")
+	hud.set_undo_available(not _undo_state.is_empty())
+
+
+func _on_tutorial_skipped() -> void:
+	if tutorial_active:
+		_finish_tutorial(true)
+
+
+func _finish_tutorial(skipped: bool) -> void:
+	tutorial_active = false
+	tutorial_step = 0
+	tutorial_tray.clear()
+	save_data["tutorial_seen"] = true
+	SaveData.save_game(save_data, save_path)
+	hud.hide_tutorial()
+	if skipped:
+		start_run()
+		hud.show_banner("TUTORIAL SKIPPED", Color(0.55, 0.90, 1.0))
+		return
+	hud.show_banner("TUTORIAL COMPLETE", Color(0.55, 0.90, 1.0))
+	_tutorial_finish_pending = true
+	await get_tree().create_timer(1.25).timeout
+	if _tutorial_finish_pending:
+		start_run()
 
 
 func select_piece(index: int, pointer: Vector2 = Vector2.ZERO) -> void:
@@ -343,6 +548,7 @@ func select_piece(index: int, pointer: Vector2 = Vector2.ZERO) -> void:
 	var shape := tray[index]
 	ghost_view.set_piece(shape, BoardView.CELL, shape.color)
 	ghost_view.visible = true
+	hud.set_rotate_available(true)
 	_play_sound("select")
 	if device == "pointer":
 		_update_ghost_at(pointer)
@@ -405,6 +611,8 @@ func _drop_selection() -> void:
 	selected_index = -1
 	pointer_dragging = false
 	active_pointer = -1
+	if hud != null:
+		hud.set_rotate_available(false)
 
 
 func _cancel() -> void:
@@ -455,6 +663,11 @@ func _place() -> void:
 	var placed_cells := shape.cell_count()
 	var result := board.clear_lines()
 	var line_count := int(result["line_count"])
+	if tutorial_active:
+		if tutorial_step == 1:
+			_tutorial_on_first_place()
+		elif tutorial_step == 2 and line_count > 0:
+			_tutorial_on_line_clear()
 	var field_powerups: Array = result.get("powerups", [])
 	var board_empty := board.is_empty()
 	var move := scoring.apply_move(placed_cells, line_count, board_empty)
@@ -472,11 +685,13 @@ func _place() -> void:
 		_play_sound("sparkle")
 	board_view.refresh()
 	if scoring.score > best_score:
-		best_score = scoring.score
-		save_data["best_score"] = best_score
+		if not tutorial_active:
+			best_score = scoring.score
+			save_data["best_score"] = best_score
 	hud.set_score(scoring.score)
 	hud.set_best(best_score)
-	hud.set_combo(scoring.combo, scoring.non_clear, scoring.rules.combo_grace)
+	hud.set_combo(scoring.combo, scoring.non_clear, scoring.current_grace())
+	_check_difficulty()
 	hud.show_gain(move)
 	_sync_combo_audio()
 	if line_count > 0:
@@ -484,11 +699,14 @@ func _place() -> void:
 		if not field_powerups.is_empty():
 			_resolve_field_entries(field_powerups)
 		_check_powerup_milestone()
+	_drain_powerup_queue()
+	_refresh_powerup_status()
 	_check_grid_growth()
 	if tray.all(func(piece): return piece == null):
 		_deal_tray()
-		hud.show_banner("NEW TRAY", Color(0.55, 0.85, 1.0))
-		_play_sound("whoosh")
+		if not tutorial_active:
+			hud.show_banner("NEW TRAY", Color(0.55, 0.85, 1.0))
+			_play_sound("whoosh")
 	_check_game_over()
 
 
@@ -519,12 +737,66 @@ func _fx_clear(result: Dictionary, color_index: int, line_count: int, board_empt
 
 func _check_powerup_milestone() -> void:
 	var milestone := floori(float(scoring.lines_total) / float(POWERUP_LINE_STEP))
+	var earned := false
 	while _powerup_line_milestone < milestone:
 		_powerup_line_milestone += 1
-		var kind: StringName = PowerupStock.FIELD_TYPES[generator.rng.randi_range(0, PowerupStock.FIELD_TYPES.size() - 1)]
-		if _attach_field_powerup(kind):
-			hud.show_banner("%s ATTACHED - TAP IT" % powerups.label(kind), PowerupStock.ACCENTS[kind])
-			_play_sound("powerup")
+		_powerup_queue.append(_roll_powerup())
+		earned = true
+	if earned:
+		_drain_powerup_queue()
+	_refresh_powerup_status()
+
+
+func _roll_powerup() -> StringName:
+	return PowerupStock.FIELD_TYPES[generator.rng.randi_range(0, PowerupStock.FIELD_TYPES.size() - 1)]
+
+
+func _drain_powerup_queue() -> void:
+	var attached: Array[StringName] = []
+	while not _powerup_queue.is_empty() and board.attachment_count() < MAX_ACTIVE_POWERUPS:
+		var candidates: Array[Vector2i] = _attachment_candidates()
+		if candidates.is_empty():
+			break
+		var kind: StringName = _powerup_queue.pop_front()
+		var cell: Vector2i = candidates[generator.rng.randi_range(0, candidates.size() - 1)]
+		if not _attach_field_powerup_at(kind, cell):
+			_powerup_queue.push_front(kind)
+			break
+		attached.append(kind)
+	if not attached.is_empty():
+		board_view.refresh()
+		var last: StringName = attached.back()
+		hud.show_banner("%s ATTACHED - TAP IT" % powerups.label(last), PowerupStock.ACCENTS[last])
+
+
+func _attachment_candidates() -> Array[Vector2i]:
+	var candidates: Array[Vector2i] = []
+	for y in board.size:
+		for x in board.size:
+			var pos := Vector2i(x, y)
+			if board.get_cell(x, y) != 0 and board.attachment_at(pos) == &"":
+				candidates.append(pos)
+	return candidates
+
+
+func _attach_field_powerup_at(kind: StringName, cell: Vector2i) -> bool:
+	if board.attachment_count() >= MAX_ACTIVE_POWERUPS:
+		return false
+	if board.get_cell(cell.x, cell.y) == 0 or board.attachment_at(cell) != &"":
+		return false
+	if not board.attach_powerup(cell, kind):
+		return false
+	powerups.granted += 1
+	board_view.refresh()
+	fx.ring_global(board_view.cell_to_global(cell), PowerupStock.ACCENTS[kind], 10.0, 42.0)
+	return true
+
+
+func _refresh_powerup_status() -> void:
+	if hud == null:
+		return
+	var until_next := POWERUP_LINE_STEP - (scoring.lines_total % POWERUP_LINE_STEP)
+	hud.set_powerup_status(until_next, _powerup_queue.size(), board.attachment_count())
 
 
 func _check_grid_growth() -> void:
@@ -548,6 +820,23 @@ func _check_grid_growth() -> void:
 	if _backdrop != null:
 		_backdrop.pulse(0.55)
 	_haptic(50)
+
+
+func _check_difficulty() -> void:
+	var target := 0
+	for i in DIFFICULTY_STEPS.size():
+		if scoring.score >= int(DIFFICULTY_STEPS[i]):
+			target = i
+	if target == difficulty_tier:
+		return
+	var rising := target > difficulty_tier
+	difficulty_tier = target
+	generator.set_difficulty(target)
+	scoring.combo_grace_override = 1 if target >= 5 else -1
+	if hud != null:
+		hud.set_difficulty(target)
+		if rising and target >= 3:
+			hud.show_banner("PRESSURE %d" % target, Color(1.0, 0.62, 0.42))
 
 
 func _center_cell() -> Vector2i:
@@ -582,6 +871,7 @@ func _take_undo_snapshot() -> void:
 		"used": powerups.used.duplicate(true),
 		"granted": powerups.granted,
 		"milestone": _powerup_line_milestone,
+		"queue": _powerup_queue.duplicate(),
 		"best": best_score,
 	}
 	if hud != null:
@@ -590,6 +880,8 @@ func _take_undo_snapshot() -> void:
 
 func _use_undo() -> void:
 	if paused or game_over or settings_open or (hud != null and hud.is_modal_open()):
+		return
+	if tutorial_active and tutorial_step != 4:
 		return
 	if _undo_state.is_empty():
 		_play_sound("invalid")
@@ -614,13 +906,19 @@ func _use_undo() -> void:
 	powerups.used = snapshot["used"].duplicate(true)
 	powerups.granted = int(snapshot["granted"])
 	_powerup_line_milestone = int(snapshot["milestone"])
+	_powerup_queue.clear()
+	for queued in snapshot.get("queue", []):
+		_powerup_queue.append(StringName(queued))
 	best_score = int(snapshot["best"])
+	_drain_powerup_queue()
 	save_data["best_score"] = best_score
 	board_view.refresh()
 	hud.set_score(scoring.score)
 	hud.set_best(best_score)
-	hud.set_combo(scoring.combo, scoring.non_clear, scoring.rules.combo_grace)
+	hud.set_combo(scoring.combo, scoring.non_clear, scoring.current_grace())
+	_check_difficulty()
 	hud.set_grid(board.size)
+	_refresh_powerup_status()
 	hud.show_banner("UNDONE", Color(0.68, 0.66, 1.0))
 	_sync_combo_audio()
 	_layout()
@@ -628,9 +926,13 @@ func _use_undo() -> void:
 	_play_sound("sparkle")
 	_haptic(30)
 	_update_hint()
+	if tutorial_active and tutorial_step == 4:
+		_finish_tutorial(false)
 
 
 func _check_game_over() -> void:
+	if tutorial_active:
+		return
 	var remaining: Array[PieceShape] = []
 	for piece in tray:
 		if piece != null:
@@ -642,24 +944,6 @@ func _check_game_over() -> void:
 			hud.show_banner("USE A MARKED BLOCK", Color(0.70, 1.0, 0.82))
 			return
 		_end_run()
-
-
-func _attach_field_powerup(kind: StringName) -> bool:
-	var candidates: Array[Vector2i] = []
-	for y in board.size:
-		for x in board.size:
-			var pos := Vector2i(x, y)
-			if board.get_cell(x, y) != 0 and board.attachment_at(pos) == &"":
-				candidates.append(pos)
-	if candidates.is_empty():
-		return false
-	var cell := candidates[generator.rng.randi_range(0, candidates.size() - 1)]
-	if not board.attach_powerup(cell, kind):
-		return false
-	powerups.granted += 1
-	board_view.refresh()
-	fx.ring_global(board_view.cell_to_global(cell), PowerupStock.ACCENTS[kind], 10.0, 42.0)
-	return true
 
 
 func _trigger_field_powerup(cell: Vector2i) -> void:
@@ -678,7 +962,6 @@ func _trigger_field_powerup(cell: Vector2i) -> void:
 func _trigger_first_field_powerup() -> void:
 	if board.has_attachments() == false:
 		_play_sound("invalid")
-		hud.show_banner("NO FIELD POWERUP", Palette.PREVIEW_BAD)
 		return
 	for y in board.size:
 		for x in board.size:
@@ -731,7 +1014,8 @@ func _resolve_field_entries(entries: Array) -> void:
 		save_data["best_score"] = best_score
 	hud.set_score(scoring.score)
 	hud.set_best(best_score)
-	hud.set_combo(scoring.combo, scoring.non_clear, scoring.rules.combo_grace)
+	hud.set_combo(scoring.combo, scoring.non_clear, scoring.current_grace())
+	_check_difficulty()
 	if total_gained > 0:
 		hud.show_gain({"gained": total_gained})
 	_check_grid_growth()
@@ -751,6 +1035,8 @@ func _resolve_field_entries(entries: Array) -> void:
 	fx.burst_global(cleared_points, accent)
 	fx.flash(accent, 0.08, 0.30)
 	fx.shake(8.0 + float(mini(triggered.size(), 4)) * 2.0)
+	_drain_powerup_queue()
+	_refresh_powerup_status()
 	_update_hint()
 
 
@@ -766,6 +1052,18 @@ func _field_powerup_cells(kind: StringName, cell: Vector2i, color_index: int) ->
 				for x in board.size:
 					if board.get_cell(x, y) == color_index:
 						cells.append(Vector2i(x, y))
+		&"cross":
+			for x in board.size:
+				cells.append(Vector2i(x, cell.y))
+			for y in board.size:
+				var target := Vector2i(cell.x, y)
+				if not cells.has(target):
+					cells.append(target)
+		&"hammer":
+			for y in range(cell.y, cell.y + 2):
+				for x in range(cell.x, cell.x + 2):
+					if board.in_bounds(x, y):
+						cells.append(Vector2i(x, y))
 	return cells
 
 
@@ -775,13 +1073,7 @@ func _end_run() -> void:
 	_play_sound("game_over")
 	best_score = maxi(best_score, scoring.score)
 	_record_run_stats()
-	hud.show_game_over({
-		"score": scoring.score,
-		"best": best_score,
-		"lines": scoring.lines_total,
-		"combo": scoring.best_combo,
-		"grid": board.size,
-	})
+	hud.show_game_over(_run_stats_payload())
 
 
 func _record_run_stats() -> void:
@@ -804,7 +1096,7 @@ func _record_run_stats() -> void:
 
 
 func toggle_pause() -> void:
-	if game_over or settings_open:
+	if tutorial_active or game_over or settings_open:
 		return
 	paused = not paused
 	_play_sound("button")
@@ -826,6 +1118,9 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if hud != null and hud.quit_dialog != null and hud.quit_dialog.visible:
 			hud.quit_dialog.cancel()
+			return
+		if hud != null and hud.restart_dialog != null and hud.restart_dialog.visible:
+			hud.restart_dialog.cancel()
 			return
 		if settings_open:
 			if hud.settings != null and hud.settings.visible:
@@ -869,10 +1164,14 @@ func _input(event: InputEvent) -> void:
 			return
 		if mouse.button_index == MOUSE_BUTTON_RIGHT:
 			if mouse.pressed:
-				var slot := tray_view.slot_at(mouse.position)
-				if slot >= 0:
-					_last_input("pointer")
-					_rotate_piece(slot)
+				_last_input("pointer")
+				if pointer_dragging and selected_index >= 0:
+					_rotate_piece(selected_index)
+					_update_ghost_at(mouse.position, 0.0 if active_pointer == -2 else GHOST_LIFT)
+				else:
+					var slot := tray_view.slot_at(mouse.position)
+					if slot >= 0:
+						_rotate_piece(slot)
 			return
 		if mouse.button_index == MOUSE_BUTTON_LEFT:
 			if mouse.pressed:
@@ -1035,7 +1334,8 @@ func _handle_command(event: InputEvent) -> void:
 		_toggle_fullscreen()
 		return
 	if event.is_action_pressed("restart"):
-		start_run()
+		if not tutorial_active:
+			_on_restart_requested()
 		return
 	if game_over:
 		return
@@ -1093,11 +1393,11 @@ func _set_pad_device(index: int) -> void:
 		hud.set_pad_type(pad_type)
 
 
-func _on_joy_connection_changed(device: int, connected: bool) -> void:
+func _on_joy_connection_changed(pad_index: int, connected: bool) -> void:
 	if connected:
-		_set_pad_device(device)
+		_set_pad_device(pad_index)
 		return
-	if device != pad_device:
+	if pad_index != pad_device:
 		return
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
@@ -1217,7 +1517,9 @@ func _stop_combo_audio() -> void:
 
 
 func _on_quit() -> void:
-	if hud == null or hud.is_modal_open():
+	if hud == null:
+		return
+	if hud.is_modal_open() and not game_over:
 		return
 	_play_sound("button")
 	var message := "Your score, lines, and powerup use are saved. The current run will end."
@@ -1230,10 +1532,33 @@ func _on_quit_confirmed() -> void:
 	_stop_combo_audio()
 	_record_run_stats()
 	SaveData.save_game(save_data, save_path)
+	if game_over:
+		_quit_now()
+		return
+	paused = true
+	hud.show_run_summary(_run_stats_payload())
+
+
+func _on_summary_quit() -> void:
+	SaveData.save_game(save_data, save_path)
+	_quit_now()
+
+
+func _quit_now() -> void:
 	if _is_web():
 		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 	else:
 		get_tree().quit()
+
+
+func _run_stats_payload() -> Dictionary:
+	return {
+		"score": scoring.score,
+		"best": best_score,
+		"lines": scoring.lines_total,
+		"combo": scoring.best_combo,
+		"grid": board.size,
+	}
 
 
 func _is_web() -> bool:

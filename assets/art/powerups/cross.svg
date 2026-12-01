@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="crossGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9ff9ff"/>
+      <stop offset="0.55" stop-color="#2ed3e8"/>
+      <stop offset="1" stop-color="#107fbc"/>
+    </linearGradient>
+  </defs>
+  <rect x="46" y="12" width="36" height="104" rx="14" fill="url(#crossGlow)"/>
+  <rect x="12" y="46" width="104" height="36" rx="14" fill="url(#crossGlow)"/>
+  <rect x="52" y="18" width="24" height="12" rx="6" fill="#ffffff" opacity="0.34"/>
+  <rect x="18" y="52" width="12" height="24" rx="6" fill="#ffffff" opacity="0.28"/>
+  <circle cx="64" cy="64" r="12" fill="#e8ffff" opacity="0.38"/>
+  <path d="M100 18 l6 14 15 2 -11 10 3 15 -13 -8 -13 8 3 -15 -11 -10 15 -2 z" fill="#ffe27a"/>
+</svg>

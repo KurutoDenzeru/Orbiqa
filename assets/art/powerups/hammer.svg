@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="hammerHead" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff9ab2"/>
+      <stop offset="1" stop-color="#d73b69"/>
+    </linearGradient>
+    <linearGradient id="hammerGrip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd36a"/>
+      <stop offset="1" stop-color="#d98214"/>
+    </linearGradient>
+  </defs>
+  <rect x="29" y="24" width="70" height="35" rx="12" transform="rotate(-28 64 42)" fill="url(#hammerHead)"/>
+  <rect x="48" y="38" width="17" height="75" rx="8" transform="rotate(28 56 75)" fill="url(#hammerGrip)"/>
+  <rect x="38" y="27" width="44" height="9" rx="4" transform="rotate(-28 64 42)" fill="#ffffff" opacity="0.30"/>
+  <path d="M90 74 l4 10 11 2 -8 7 2 11 -9 -6 -10 6 2 -11 -8 -7 11 -2 z" fill="#ffe27a"/>
+</svg>

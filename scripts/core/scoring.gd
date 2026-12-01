@@ -11,6 +11,7 @@ var best_combo: int = 0
 var lines_total: int = 0
 var pieces_placed: int = 0
 var perfects: int = 0
+var combo_grace_override := -1
 
 
 func _init(p_rules: Ruleset = null) -> void:
@@ -31,8 +32,9 @@ func apply_move(placed_cells: int, line_count: int, board_empty: bool) -> Dictio
 	var line_points := 0
 	var multiplier := 1
 	var perfect := 0
+	var grace := current_grace()
 	if line_count > 0:
-		if combo > 0 and non_clear <= rules.combo_grace:
+		if combo > 0 and non_clear <= grace:
 			combo = mini(combo + 1, rules.combo_cap)
 		else:
 			combo = 1
@@ -46,7 +48,7 @@ func apply_move(placed_cells: int, line_count: int, board_empty: bool) -> Dictio
 		lines_total += line_count
 	else:
 		non_clear += 1
-		if non_clear > rules.combo_grace:
+		if non_clear > grace:
 			combo = 0
 	var gained := placed_cells * rules.points_per_cell + line_points * multiplier + perfect
 	score += gained
@@ -73,6 +75,10 @@ func apply_powerup(cells_cleared: int, board_empty: bool) -> Dictionary:
 		"cleared_cells": cells_cleared,
 		"perfect": perfect,
 	}
+
+
+func current_grace() -> int:
+	return combo_grace_override if combo_grace_override >= 0 else rules.combo_grace
 
 
 func snapshot() -> Dictionary:

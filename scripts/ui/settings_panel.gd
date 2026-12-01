@@ -8,6 +8,9 @@ signal motion_changed(value: bool)
 signal color_changed(value: bool)
 signal fullscreen_changed(value: bool)
 signal haptics_changed(value: bool)
+signal touch_targets_changed(value: bool)
+signal rotate_button_changed(value: bool)
+signal left_handed_changed(value: bool)
 signal anti_aliasing_changed(value: int)
 signal sharpening_changed(value: int)
 signal texture_filter_changed(value: int)
@@ -18,6 +21,9 @@ var sfx_slider: HSlider
 var motion_check: CheckBox
 var color_check: CheckBox
 var haptics_check: CheckBox
+var large_touch_check: CheckBox
+var rotate_button_check: CheckBox
+var left_handed_check: CheckBox
 var fullscreen_check: CheckBox
 var aa_option: OptionButton
 var sharpen_option: OptionButton
@@ -31,6 +37,10 @@ var _binding_buttons: Dictionary = {}
 var _listening: StringName = &""
 var _panel: PanelContainer
 var _controls_preview: ControlsPreview
+var _control_selector: HBoxContainer
+var _controller_note: Label
+var _controls_title: Label
+var _stick_note: Label
 var _control_legend: VBoxContainer
 var _control_buttons := {}
 var _control_kind := "keyboard"
@@ -58,6 +68,7 @@ func open(data: Dictionary) -> void:
 	visible = true
 	set_process_input(true)
 	_refresh()
+	_rebuild_control_options()
 	if _tabs != null:
 		_tabs.current_tab = 0
 	if music_slider != null:
@@ -259,24 +270,22 @@ func _build() -> void:
 		)
 	else:
 		display.add_child(_label("The device controls display mode.", 18, Palette.TEXT_DIM, false))
-
-	var graphics := _tab(tabs, "Graphics")
-	graphics.add_child(_label("Crisp edges and a subtle finish.", 18, Palette.TEXT_DIM, false))
-	aa_option = _option_row(graphics, "Anti-aliasing", ["Off", "2x MSAA", "4x MSAA"], func(value):
+	display.add_child(_label("Crisp edges and a subtle finish.", 18, Palette.TEXT_DIM, false))
+	aa_option = _option_row(display, "Anti-aliasing", ["Off", "2x MSAA", "4x MSAA"], func(value):
 		_data["anti_aliasing"] = value
 		anti_aliasing_changed.emit(value)
 	)
-	sharpen_option = _option_row(graphics, "Sharpening", ["Off", "Subtle", "Crisp"], func(value):
+	sharpen_option = _option_row(display, "Sharpening", ["Off", "Subtle", "Crisp"], func(value):
 		_data["sharpening"] = value
 		sharpening_changed.emit(value)
 	)
-	filter_option = _option_row(graphics, "Textures", ["Smooth", "Crisp"], func(value):
+	filter_option = _option_row(display, "Textures", ["Smooth", "Crisp"], func(value):
 		_data["texture_filter"] = value
 		texture_filter_changed.emit(value)
 	)
-	var graphics_note := _label("Sharpening uses a light screen-space pass. Textures stay smooth by default.", 18, Palette.TEXT_DIM, false)
-	graphics_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	graphics.add_child(graphics_note)
+	var display_note := _label("Sharpening uses a light screen-space pass. Textures stay smooth by default.", 18, Palette.TEXT_DIM, false)
+	display_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	display.add_child(display_note)
 
 	var access := _tab(tabs, "Accessibility")
 	motion_check = _check_row(access, "Reduced motion", func(value):
@@ -293,34 +302,39 @@ func _build() -> void:
 	)
 	access.add_child(_label("Reduced motion softens shake and screen flashes.", 18, Palette.TEXT_DIM, false))
 
+	if OS.has_feature("mobile"):
+		var touch := _tab(tabs, "Touch")
+		large_touch_check = _check_row(touch, "Large touch buttons", func(value):
+			_data["large_touch_targets"] = value
+			touch_targets_changed.emit(value)
+		)
+		rotate_button_check = _check_row(touch, "Show rotate button", func(value):
+			_data["show_rotate_button"] = value
+			rotate_button_changed.emit(value)
+		)
+		left_handed_check = _check_row(touch, "Left-handed dock", func(value):
+			_data["left_handed"] = value
+			left_handed_changed.emit(value)
+		)
+		touch.add_child(_label("Undo and Rotate stay in the bottom dock near your thumbs.", 18, Palette.TEXT_DIM, false))
+
 	var controls := _tab(tabs, "Controls")
-	controls.add_child(_label("Controller and keyboard map", 20, Palette.TEXT, true))
-	var selector := HBoxContainer.new()
-	selector.add_theme_constant_override("separation", 6)
-	controls.add_child(selector)
-	for kind in [["xbox", "Xbox"], ["playstation", "PlayStation"], ["nintendo", "Switch"], ["keyboard", "Keyboard"]]:
-		var device_button := Button.new()
-		device_button.text = String(kind[1])
-		device_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		device_button.custom_minimum_size = Vector2(0, 34)
-		device_button.clip_text = false
-		device_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		if _font != null:
-			device_button.add_theme_font_override("font", _font)
-		device_button.add_theme_font_size_override("font_size", 16)
-		device_button.add_theme_color_override("font_color", Palette.TEXT)
-		device_button.pressed.connect(_ui_click)
-		device_button.pressed.connect(_set_control_kind.bind(String(kind[0])))
-		selector.add_child(device_button)
-		_control_buttons[String(kind[0])] = device_button
+	_controls_title = _label("Controller and keyboard map", 20, Palette.TEXT, true)
+	controls.add_child(_controls_title)
+	_control_selector = HBoxContainer.new()
+	_control_selector.add_theme_constant_override("separation", 6)
+	controls.add_child(_control_selector)
+	_controller_note = _label("Connect a controller to view its map.", 17, Palette.TEXT_DIM, false)
+	controls.add_child(_controller_note)
 	_controls_preview = ControlsPreview.new()
-	_controls_preview.custom_minimum_size = Vector2(0, 120)
+	_controls_preview.custom_minimum_size = Vector2(0, 168)
 	_controls_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(_controls_preview)
 	_control_legend = VBoxContainer.new()
 	_control_legend.add_theme_constant_override("separation", 3)
 	controls.add_child(_control_legend)
-	controls.add_child(_label("Sticks bind to movement only.", 18, Palette.TEXT_DIM, false))
+	_stick_note = _label("Sticks bind to movement only.", 18, Palette.TEXT_DIM, false)
+	controls.add_child(_stick_note)
 	controls.add_child(_section("Rebind controls"))
 	for def in Bindings.ACTIONS:
 		if OS.has_feature("mobile") and String(def["id"]) == "fullscreen":
@@ -365,7 +379,7 @@ func _build() -> void:
 	reset.pressed.connect(_ui_click)
 	reset.pressed.connect(_reset_bindings)
 	controls.add_child(reset)
-	_set_control_kind(Bindings.active_pad_type() if Bindings.has_pad() else "keyboard")
+	_rebuild_control_options()
 
 	tabs.tab_changed.connect(func(_index): _ui_click())
 
@@ -432,8 +446,8 @@ func _tab_style(bg: Color, border: Color) -> StyleBoxFlat:
 	style.border_color = border
 	style.content_margin_left = 12.0
 	style.content_margin_right = 12.0
-	style.content_margin_top = 7.0
-	style.content_margin_bottom = 7.0
+	style.content_margin_top = 11.0 if OS.has_feature("mobile") else 7.0
+	style.content_margin_bottom = 11.0 if OS.has_feature("mobile") else 7.0
 	return style
 
 
@@ -483,6 +497,12 @@ func _refresh() -> void:
 	motion_check.set_pressed_no_signal(bool(_data.get("reduced_motion", false)))
 	color_check.set_pressed_no_signal(bool(_data.get("colorblind", false)))
 	haptics_check.set_pressed_no_signal(bool(_data.get("haptics", true)))
+	if large_touch_check != null:
+		large_touch_check.set_pressed_no_signal(bool(_data.get("large_touch_targets", true)))
+	if rotate_button_check != null:
+		rotate_button_check.set_pressed_no_signal(bool(_data.get("show_rotate_button", true)))
+	if left_handed_check != null:
+		left_handed_check.set_pressed_no_signal(bool(_data.get("left_handed", false)))
 	if aa_option != null:
 		aa_option.select(clampi(int(_data.get("anti_aliasing", 1)), 0, 2))
 	if sharpen_option != null:
@@ -563,6 +583,55 @@ func _section(text: String) -> Control:
 	return box
 
 
+func _rebuild_control_options() -> void:
+	if _control_selector == null:
+		return
+	for child in _control_selector.get_children():
+		_control_selector.remove_child(child)
+		child.queue_free()
+	_control_buttons.clear()
+	var kinds: Array[String] = []
+	for device in Input.get_connected_joypads():
+		var kind := Bindings.pad_type_for_device(device)
+		if not kinds.has(kind):
+			kinds.append(kind)
+	kinds.append("keyboard")
+	for kind in kinds:
+		_add_control_button(kind)
+	var has_pad := Bindings.has_pad()
+	_control_selector.visible = has_pad
+	if _controller_note != null:
+		_controller_note.visible = not has_pad
+	if _controls_title != null:
+		_controls_title.text = "Controller and keyboard map" if has_pad else "Keyboard map"
+	if _stick_note != null:
+		_stick_note.visible = has_pad
+	_set_control_kind(Bindings.active_pad_type() if has_pad else "keyboard")
+
+
+func _add_control_button(kind: String) -> void:
+	var labels := {
+		"xbox": "Xbox",
+		"playstation": "PlayStation",
+		"nintendo": "Switch",
+		"keyboard": "Keyboard",
+	}
+	var button := Button.new()
+	button.text = String(labels.get(kind, kind))
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, 34)
+	button.clip_text = false
+	button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	if _font != null:
+		button.add_theme_font_override("font", _font)
+	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_color_override("font_color", Palette.TEXT)
+	button.pressed.connect(_ui_click)
+	button.pressed.connect(_set_control_kind.bind(kind))
+	_control_selector.add_child(button)
+	_control_buttons[kind] = button
+
+
 func _set_control_kind(kind: String) -> void:
 	if not _control_buttons.has(kind):
 		return
@@ -633,33 +702,59 @@ func _controller_labels(kind: String) -> Array[String]:
 			return ["A", "B", "X", "Y"]
 
 
-func _on_joy_connection_changed(_device: int, connected: bool) -> void:
-	if not visible:
+func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+	if _control_selector == null:
 		return
-	if connected:
-		_set_control_kind(Bindings.active_pad_type())
-	elif not Bindings.has_pad() and _control_kind != "keyboard":
-		_set_control_kind("keyboard")
+	_rebuild_control_options()
 
 
 func _layout_panel() -> void:
 	if _panel == null or _tabs == null:
 		return
+	var mobile := OS.has_feature("mobile")
 	var panel_width: float
 	var panel_height: float
-	if size.x > size.y:
+	if mobile:
+		panel_width = maxf(size.x - 16.0, 320.0)
+		panel_height = maxf(size.y - 16.0, 480.0)
+	elif size.x > size.y:
 		panel_width = clampf(size.x * 0.66, 760.0, 1040.0)
 		panel_height = clampf(size.y * 0.88, 520.0, 760.0)
 	else:
 		panel_width = clampf(size.x - 24.0, 320.0, 560.0)
 		panel_height = clampf(size.y - 24.0, 520.0, 800.0)
 	_panel.custom_minimum_size = Vector2(panel_width, panel_height)
-	_tabs.custom_minimum_size = Vector2(maxf(panel_width - 52.0, 236.0), 230.0)
+	_tabs.custom_minimum_size = Vector2(maxf(panel_width - 52.0, 236.0), maxf(panel_height - 230.0, 230.0) if mobile else 230.0)
 	var compact := panel_width < 430.0
-	_tabs.add_theme_font_size_override("font_size", 14 if compact else 17)
-	var titles := ["Audio", "Video", "GFX", "Access", "Bind"] if compact else ["Audio", "Display", "Graphics", "Accessibility", "Controls"]
+	_tabs.add_theme_font_size_override("font_size", 15 if compact else (18 if mobile else 17))
+	var titles: Array[String]
+	if compact:
+		titles = ["Audio", "Display", "Access", "Touch", "Ctrl"] if mobile else ["Audio", "Display", "Access", "Bind"]
+	else:
+		titles = ["Audio", "Display", "Accessibility", "Controls"]
+	if not compact and mobile:
+		titles = ["Audio", "Display", "Accessibility", "Touch", "Controls"]
 	for i in mini(_tabs.get_tab_count(), titles.size()):
 		_tabs.set_tab_title(i, titles[i])
+	if mobile:
+		_apply_mobile_targets()
+
+
+func _apply_mobile_targets() -> void:
+	for button in _binding_buttons.values():
+		button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 46.0)
+	for check in [motion_check, color_check, haptics_check, large_touch_check, rotate_button_check, left_handed_check, fullscreen_check]:
+		if check != null:
+			check.custom_minimum_size.y = maxf(check.custom_minimum_size.y, 44.0)
+	for option in [aa_option, sharpen_option, filter_option]:
+		if option != null:
+			option.custom_minimum_size.y = maxf(option.custom_minimum_size.y, 44.0)
+	if music_slider != null:
+		music_slider.custom_minimum_size.y = maxf(music_slider.custom_minimum_size.y, 44.0)
+	if sfx_slider != null:
+		sfx_slider.custom_minimum_size.y = maxf(sfx_slider.custom_minimum_size.y, 44.0)
+	if back_button != null:
+		back_button.custom_minimum_size.y = maxf(back_button.custom_minimum_size.y, 56.0)
 
 
 func _label(text: String, font_size: int, color: Color, bold: bool) -> Label:

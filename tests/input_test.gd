@@ -177,6 +177,31 @@ func _on_frame() -> void:
 					printerr("FAIL gamepad rotate selected=%s bounds=%s" % [_selected(), bounds])
 					stage = -1
 					return
+				stage = 10
+		10:
+			if frames == 96:
+				var game := _game()
+				if game != null:
+					game.start_run()
+					var line := PieceShape.make(&"t_mouse_rotate", [Vector2i(0, 0), Vector2i(1, 0)], 1.0, 2)
+					var tray: Array[PieceShape] = [line, null, null]
+					game.tray = tray
+					game.tray_view.set_pieces(tray)
+					var point := game.tray_view.to_global(Vector2(90, 0))
+					game.select_piece(0, point)
+					game.pointer_dragging = true
+					game.active_pointer = -2
+					game.last_pointer = point
+					_mouse_right(point)
+			elif frames == 100:
+				var game := _game()
+				var bounds := game.tray[0].bounds() if game != null and game.tray[0] != null else Vector2i.ZERO
+				if game != null and game.selected_index == 0 and game.pointer_dragging and bounds == Vector2i(1, 2):
+					print("PASS right-click rotates a dragged piece")
+				else:
+					printerr("FAIL right-click drag selected=%s dragging=%s bounds=%s" % [_selected(), game.pointer_dragging if game != null else false, bounds])
+					stage = -1
+					return
 				quit()
 				return
 
@@ -212,6 +237,14 @@ func _origin() -> Vector2i:
 func _device() -> String:
 	var game := _game()
 	return "none" if game == null else game.device
+
+
+func _mouse_right(pos: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = true
+	event.position = _to_window(pos)
+	Input.parse_input_event(event)
 
 
 func _touch(index: int, pressed: bool, pos: Vector2) -> void:

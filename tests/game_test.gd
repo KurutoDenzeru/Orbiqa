@@ -27,6 +27,8 @@ func _on_frame() -> void:
 	_test_refill(game)
 	_test_restart(game)
 	_test_restart_action(game)
+	_test_mobile_dock(game)
+	_test_tutorial(game)
 	_test_slot_switch(game)
 	_test_tap_selected_rotates(game)
 	_test_free_rotation(game)
@@ -36,12 +38,16 @@ func _on_frame() -> void:
 	_test_best_persists(game)
 	_test_ghost_clamp(game)
 	_test_game_over(game)
+	_test_game_over_quit(game)
 	_test_grid_growth(game)
 	_test_field_acquire(game)
 	_test_field_trigger(game)
 	_test_field_line_trigger(game)
 	_test_field_undo(game)
 	_test_field_game_over(game)
+	_test_powerup_queue(game)
+	_test_powerup_shapes(game)
+	_test_difficulty(game)
 	_test_quit_confirm(game)
 	_test_stats_persistence(game)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
@@ -111,10 +117,58 @@ func _test_restart_action(game: Game) -> void:
 	event.action = &"restart"
 	event.pressed = true
 	game._handle_command(event)
+	var shown: bool = game.hud.restart_dialog.visible and game.scoring.score == 99
+	if not shown:
+		printerr("FAIL restart confirmation missing")
+		return
+	game.hud.restart_dialog.confirm()
 	if game.scoring.score == 0 and not game.game_over and game.tray.size() == 3:
-		print("PASS restart action starts a new run")
+		print("PASS restart action asks first and then starts a new run")
 	else:
 		printerr("FAIL restart action score=%d over=%s tray=%d" % [game.scoring.score, game.game_over, game.tray.size()])
+
+
+func _test_mobile_dock(game: Game) -> void:
+	game.hud.set_mobile_options(true, true, false)
+	game.hud._layout_mobile_dock(0.0, 540.0, 960.0)
+	var right_handed: bool = game.hud.rotate_button.visible and game.hud.rotate_button.position.x > game.hud.undo_button.position.x
+	var near_bottom: bool = game.hud.undo_button.position.y > 800.0 and game.hud.rotate_button.position.y > 800.0
+	game.hud.set_mobile_options(true, true, true)
+	game.hud._layout_mobile_dock(0.0, 540.0, 960.0)
+	var left_handed: bool = game.hud.rotate_button.position.x < game.hud.undo_button.position.x
+	if right_handed and near_bottom and left_handed:
+		print("PASS mobile dock places Undo and Rotate near the thumbs")
+	else:
+		printerr("FAIL mobile dock right=%s bottom=%s left=%s" % [right_handed, near_bottom, left_handed])
+	game.hud.set_mobile_options(true, true, false)
+	game._layout()
+
+
+func _test_tutorial(game: Game) -> void:
+	game.start_tutorial()
+	var setup_ok: bool = game.tutorial_active and game.tutorial_step == 1 and game.tray.size() == 1 and game.board.filled_count() == 0
+	game.select_piece(0)
+	game._set_ghost_origin(Vector2i(0, 0))
+	game._place()
+	var first_ok: bool = game.tutorial_step == 2 and game.board.filled_count() == 4
+	game._setup_tutorial_rotate()
+	game.tray[0] = game.tray[0].rotated()
+	game.tray_view.set_pieces(game.tray)
+	game.select_piece(0)
+	game._set_ghost_origin(Vector2i(5, 7))
+	game._place()
+	var clear_ok: bool = game.tutorial_step == 3 and game.scoring.lines_total == 1
+	game._show_tutorial_powerups()
+	var gallery_ok := game.hud.is_modal_open()
+	game._on_tutorial_continued()
+	var undo_ready: bool = game.tutorial_step == 4 and not game.hud.undo_button.disabled
+	game._use_undo()
+	var done_ok: bool = not game.tutorial_active and bool(game.save_data.get("tutorial_seen", false))
+	game._tutorial_finish_pending = false
+	if setup_ok and first_ok and clear_ok and gallery_ok and undo_ready and done_ok:
+		print("PASS tutorial places, rotates, clears, shows powerups, and undoes")
+	else:
+		printerr("FAIL tutorial setup=%s first=%s clear=%s gallery=%s undo=%s done=%s" % [setup_ok, first_ok, clear_ok, gallery_ok, undo_ready, done_ok])
 
 
 func _test_slot_switch(game: Game) -> void:
@@ -277,6 +331,21 @@ func _test_game_over(game: Game) -> void:
 		printerr("FAIL game over not triggered")
 
 
+
+func _test_game_over_quit(game: Game) -> void:
+	game.start_run()
+	game.game_over = true
+	game.hud.show_game_over({"score": 10, "best": 10, "lines": 1, "combo": 1, "grid": 8})
+	game._on_quit()
+	var opened: bool = game.hud.quit_dialog.visible
+	game.hud.quit_dialog.cancel()
+	if opened:
+		print("PASS game-over Quit opens confirmation")
+	else:
+		printerr("FAIL game-over Quit did not open confirmation")
+	game.start_run()
+
+
 func _test_grid_growth(game: Game) -> void:
 	game.start_run()
 	var dot := _dot(&"t_grow_dot")
@@ -397,6 +466,60 @@ func _test_field_game_over(game: Game) -> void:
 	else:
 		printerr("FAIL field game over kept=%s ended=%s" % [kept_alive, ended])
 	game.start_run()
+
+
+
+func _test_powerup_queue(game: Game) -> void:
+	game.start_run()
+	var dot := _dot(&"t_queue_dot")
+	for i in 4:
+		var cell := Vector2i(i, 0)
+		game.board.place(dot, cell)
+		game.board.attach_powerup(cell, &"bomb")
+	game.scoring.lines_total = 3
+	game._check_powerup_milestone()
+	var queued_at_cap: bool = game._powerup_queue.size() == 1 and game.board.attachment_count() == 4
+	game.board.remove_attachment(Vector2i(0, 0))
+	game._drain_powerup_queue()
+	var drained: bool = game._powerup_queue.is_empty() and game.board.attachment_count() == 4
+	game.start_run()
+	game.scoring.lines_total = 3
+	game._check_powerup_milestone()
+	var queued_empty: bool = game._powerup_queue.size() == 1
+	game.board.place(dot, Vector2i(0, 0))
+	game._drain_powerup_queue()
+	var attached_later: bool = game._powerup_queue.is_empty() and game.board.attachment_count() == 1
+	if queued_at_cap and drained and queued_empty and attached_later:
+		print("PASS powerup queue survives the four-token cap and empty boards")
+	else:
+		printerr("FAIL powerup queue cap=%s drained=%s empty=%s later=%s" % [queued_at_cap, drained, queued_empty, attached_later])
+
+
+func _test_powerup_shapes(game: Game) -> void:
+	game.start_run()
+	var cross_cells: Array[Vector2i] = game._field_powerup_cells(&"cross", Vector2i(3, 3), 0)
+	var hammer_cells: Array[Vector2i] = game._field_powerup_cells(&"hammer", Vector2i(3, 3), 0)
+	if cross_cells.size() == 15 and hammer_cells.size() == 4:
+		print("PASS cross and hammer powerups report their cells")
+	else:
+		printerr("FAIL powerup shapes cross=%d hammer=%d" % [cross_cells.size(), hammer_cells.size()])
+
+
+func _test_difficulty(game: Game) -> void:
+	game.start_run()
+	game.scoring.score = 8000
+	game._check_difficulty()
+	var mid: bool = game.difficulty_tier == 3 and game.generator.difficulty_tier == 3
+	game.scoring.score = 18000
+	game._check_difficulty()
+	var high: bool = game.difficulty_tier == 5 and game.scoring.combo_grace_override == 1
+	game.scoring.score = 0
+	game._check_difficulty()
+	var normal: bool = game.difficulty_tier == 0 and game.scoring.combo_grace_override == -1
+	if mid and high and normal:
+		print("PASS difficulty tiers and combo pressure apply")
+	else:
+		printerr("FAIL difficulty mid=%s high=%s normal=%s" % [mid, high, normal])
 
 
 func _test_quit_confirm(game: Game) -> void:

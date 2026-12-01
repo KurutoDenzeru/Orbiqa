@@ -7,6 +7,7 @@ var _font_bold: Font
 var _data: Dictionary = {}
 var settings: SettingsPanel
 var statistics: StatisticsPanel
+var leaderboard: LeaderboardPanel
 var _menu_box: VBoxContainer
 var _play_button: Button
 var _footer: Label
@@ -80,9 +81,17 @@ func _ready() -> void:
 	box.add_child(play)
 	_play_button = play
 
+	var tutorial_button := _create_button("HOW TO PLAY", Vector2(280.0, 48.0), false)
+	tutorial_button.pressed.connect(_on_how_to_play)
+	box.add_child(tutorial_button)
+
 	var stats_button := _create_button("STATISTICS", Vector2(280.0, 48.0), false)
 	stats_button.pressed.connect(_open_statistics)
 	box.add_child(stats_button)
+
+	var leaderboard_button := _create_button("LEADERBOARD", Vector2(280.0, 48.0), false)
+	leaderboard_button.pressed.connect(_open_leaderboard)
+	box.add_child(leaderboard_button)
 
 	var settings_button := _create_button("SETTINGS", Vector2(280.0, 48.0), false, GameTextures.gear_small_texture())
 	settings_button.pressed.connect(_open_settings)
@@ -100,7 +109,7 @@ func _ready() -> void:
 	_quit_hint.visible = false
 	add_child(_quit_hint)
 
-	_footer = _label("v1.0.0   ORIGINAL ART AND SOUND", 15, Color(0.55, 0.66, 0.92, 0.70), false)
+	_footer = _label("v1.1.0   ORIGINAL ART AND SOUND", 15, Color(0.55, 0.66, 0.92, 0.70), false)
 	_footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_footer.offset_top = -34.0
 	_footer.offset_bottom = -12.0
@@ -123,6 +132,10 @@ func _ready() -> void:
 	statistics = StatisticsPanel.new()
 	add_child(statistics)
 	statistics.closed.connect(_on_statistics_closed)
+
+	leaderboard = LeaderboardPanel.new()
+	add_child(leaderboard)
+	leaderboard.closed.connect(_on_leaderboard_closed)
 
 	resized.connect(_layout_menu)
 	_layout_menu()
@@ -246,6 +259,8 @@ func _hover_button(button: Button, active: bool) -> void:
 func _open_settings() -> void:
 	if statistics != null and statistics.visible:
 		statistics.close()
+	if leaderboard != null and leaderboard.visible:
+		leaderboard.close()
 	_quit_hint.visible = false
 	_menu_box.visible = false
 	_footer.visible = false
@@ -255,6 +270,8 @@ func _open_settings() -> void:
 func _open_statistics() -> void:
 	if statistics == null:
 		return
+	if leaderboard != null and leaderboard.visible:
+		leaderboard.close()
 	if settings != null and settings.visible:
 		settings.close()
 	_quit_hint.visible = false
@@ -264,6 +281,25 @@ func _open_statistics() -> void:
 
 
 func _on_statistics_closed() -> void:
+	_menu_box.visible = true
+	_footer.visible = true
+	_play_button.grab_focus()
+
+
+func _open_leaderboard() -> void:
+	if leaderboard == null:
+		return
+	if statistics != null and statistics.visible:
+		statistics.close()
+	if settings != null and settings.visible:
+		settings.close()
+	_quit_hint.visible = false
+	_menu_box.visible = false
+	_footer.visible = false
+	leaderboard.open()
+
+
+func _on_leaderboard_closed() -> void:
 	_menu_box.visible = true
 	_footer.visible = true
 	_play_button.grab_focus()
@@ -351,7 +387,9 @@ func _on_settings_closed() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if statistics != null and statistics.visible:
+		if leaderboard != null and leaderboard.visible:
+			leaderboard.close()
+		elif statistics != null and statistics.visible:
 			statistics.close()
 		elif settings != null and settings.visible:
 			settings.close()
@@ -360,6 +398,8 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if leaderboard != null and leaderboard.visible:
+		return
 	if statistics != null and statistics.visible:
 		return
 	if settings != null and settings.visible:
@@ -386,4 +426,10 @@ func _apply_fullscreen(value: bool, persist: bool) -> void:
 
 
 func _on_play() -> void:
+	Game.request_tutorial = not bool(_data.get("tutorial_seen", false))
+	get_tree().change_scene_to_file("res://scenes/game.tscn")
+
+
+func _on_how_to_play() -> void:
+	Game.request_tutorial = true
 	get_tree().change_scene_to_file("res://scenes/game.tscn")

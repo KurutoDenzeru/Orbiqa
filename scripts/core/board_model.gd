@@ -117,6 +117,10 @@ func has_attachments() -> bool:
 	return not attachments.is_empty()
 
 
+func attachment_count() -> int:
+	return attachments.size()
+
+
 func attachment_snapshot() -> Dictionary:
 	return attachments.duplicate()
 

@@ -7,3 +7,4 @@ build/
 tests/tmp_*
 *.keystore
 .codegraph/
+assets/art/control_pack/

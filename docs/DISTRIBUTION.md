@@ -5,9 +5,9 @@
 | Field | Value |
 | --- | --- |
 | Product name | Orbiqa Blast |
-| Version | 1.0.0 |
+| Version | 1.1.0 |
 | Android package | `com.orbiqa.blast` |
-| Android version code | 2 |
+| Android version code | 3 |
 | macOS bundle ID | `com.orbiqa.blast` |
 | Project icon | `res://icon.svg` |
 | Platform icon | `res://assets/art/icon_1024.png` |
@@ -48,23 +48,23 @@ The `build/` directory is ignored by Git.
 
 ## Windows
 
-The preset writes version 1.0.0.0 metadata to the executable. Code signing is disabled. To sign, set `codesign/enable=true` and provide an identity and certificate in the preset or environment.
+The preset writes version 1.1.0.0 metadata to the executable. Code signing is disabled. To sign, set `codesign/enable=true` and provide an identity and certificate in the preset or environment.
 
 ## Size
 
-The game PCK is about 600 KB. The Godot runtime makes up almost all of each binary.
+The game PCK is about 2.4 MB. The Godot runtime makes up almost all of each binary.
 
 | Target | Raw file | Download archive |
 | --- | --- | --- |
-| Windows | 105 MB | 39 MB ZIP |
-| Linux | 71 MB | 30 MB ZIP |
-| macOS universal | 59 MB ZIP | 59 MB ZIP |
-| Web | 38 MB WASM | 12 MB ZIP |
-| Android | 29 MB APK | 29 MB APK |
+| Windows | 99 MB | 35 MB ZIP |
+| Linux | 71 MB | 28 MB ZIP |
+| macOS universal | 64 MB ZIP | 64 MB ZIP |
+| Web | 37 MB WASM | 12 MB ZIP |
+| Android | 30 MB APK | 30 MB APK |
 
 Run `tools/package.sh` after the exports. It writes the download archives to `build/archives`.
 
-The Web archive is the Itch.io upload. The 38 MB WASM file compresses to about 12 MB. The browser downloads the compressed form when the host enables HTTP compression. The Web build needs no threads or cross-origin isolation headers.
+The Web archive is the Itch.io upload. The 37 MB WASM file compresses to about 12 MB. The browser downloads the compressed form when the host enables HTTP compression. The Web build needs no threads or cross-origin isolation headers.
 
 A custom Godot build can remove unused engine modules and reduce the raw binaries. That is a separate toolchain and not part of this project. Reducing the desktop raw size below the official template is not possible without it. The macOS template is universal, so the ZIP contains both Apple Silicon and Intel code.
 

@@ -36,14 +36,20 @@ func _on_frame() -> void:
 				var titles: Array[String] = []
 				for index in panel._tabs.get_tab_count():
 					titles.append(panel._tabs.get_tab_title(index))
-				_expect(panel._tabs.get_tab_count() == 5, "settings use five tabs")
-				_expect(titles == ["Audio", "Display", "Graphics", "Accessibility", "Controls"], "tabs keep the planned order")
+				_expect(panel._tabs.get_tab_count() == 4, "settings use four tabs")
+				_expect(titles == ["Audio", "Display", "Accessibility", "Controls"], "tabs keep the planned order")
+				if Bindings.has_pad():
+					_expect(panel._control_selector.visible, "controller selector shows with a pad")
+					_expect(panel._controls_preview.kind == Bindings.active_pad_type(), "connected pad preview is selected")
+				else:
+					_expect(not panel._control_selector.visible, "controller selector stays hidden without a pad")
+					_expect(panel._controls_preview.kind == "keyboard", "keyboard preview shows without a pad")
 				_expect(panel.aa_option != null and panel.sharpen_option != null and panel.filter_option != null, "graphics controls exist")
 				if panel.fullscreen_check != null:
 					panel.fullscreen_check.button_pressed = true
 					_expect(bool(panel._data.get("fullscreen")), "fullscreen setting updates")
-				panel._tabs.current_tab = 4
-				_expect(panel._tabs.current_tab == 4, "tabs switch")
+				panel._tabs.current_tab = 3
+				_expect(panel._tabs.current_tab == 3, "tabs switch")
 				panel._tabs.current_tab = 0
 				panel.haptics_check.button_pressed = false
 				panel._start_listen(&"place", panel._binding_buttons[&"place"])

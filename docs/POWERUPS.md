@@ -4,8 +4,11 @@ Orbiqa Blast has no powerup inventory, charge counter, or POWERS panel. Powerups
 
 ## Field powerups
 
-- Clearing 5 lines attaches one random field powerup to a filled block.
-- The three field powerups are Bomb, Triple Beam, and Color Blast.
+- Clearing 3 lines earns one field powerup.
+- Active field powerups are capped at 4.
+- Earned tokens enter a queue when the cap is full or no free cell exists.
+- The queue keeps its token types and drains when space opens.
+- The field powerups are Bomb, Triple Beam, Color Blast, Cross Blast, and Hammer.
 - Tap a marked block to trigger it.
 - Clearing its line also triggers the token.
 - `F` or right-stick click triggers the first marked token.
@@ -18,6 +21,8 @@ Orbiqa Blast has no powerup inventory, charge counter, or POWERS panel. Powerups
 | **Bomb** | A board cell | Clears a clipped 3x3 area. |
 | **Triple Beam** | A board cell | Clears the target row and the rows above and below. |
 | **Color Blast** | A filled block | Clears every block of that color. |
+| **Cross Blast** | A filled block | Clears the target row and column. |
+| **Hammer** | A filled block | Clears a clipped 2x2 area. |
 
 Rotate Tray, Clear Board, and Choose Piece are removed. Their tray-wide or menu-wide effects no longer fit the field-only design.
 
@@ -45,6 +50,7 @@ Rotate Tray, Clear Board, and Choose Piece are removed. Their tray-wide or menu-
 - The HUD keeps the Undo button and pause control.
 - Field tokens use original icons. Color Blast uses the rainbow disco ball.
 - The bottom hint bar includes rotation: Move, Place, Cancel, Field, Rotate, and Undo on keyboard.
+- The HUD shows active tokens, queued tokens, and lines until the next token.
 - The gamepad hint bar follows the active controller: ABXY, PlayStation Cross/Circle/Square/Triangle, or Nintendo labels.
 - The pointer hint says to tap the selected piece again to rotate.
 
