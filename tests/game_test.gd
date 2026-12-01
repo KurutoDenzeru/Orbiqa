@@ -160,15 +160,18 @@ func _test_tutorial(game: Game) -> void:
 	var clear_ok: bool = game.tutorial_step == 3 and game.scoring.lines_total == 1
 	game._show_tutorial_powerups()
 	var gallery_ok := game.hud.is_modal_open()
-	game._on_tutorial_continued()
+	for _i in 4:
+		game.hud.tutorial._next_powerup()
+	var held := game.tutorial_step == 3
+	game.hud.tutorial._next_powerup()
 	var undo_ready: bool = game.tutorial_step == 4 and not game.hud.undo_button.disabled
 	game._use_undo()
 	var done_ok: bool = not game.tutorial_active and bool(game.save_data.get("tutorial_seen", false))
 	game._tutorial_finish_pending = false
-	if setup_ok and first_ok and clear_ok and gallery_ok and undo_ready and done_ok:
-		print("PASS tutorial places, rotates, clears, shows powerups, and undoes")
+	if setup_ok and first_ok and clear_ok and gallery_ok and held and undo_ready and done_ok:
+		print("PASS tutorial places, rotates, clears, shows powerups one by one, and undoes")
 	else:
-		printerr("FAIL tutorial setup=%s first=%s clear=%s gallery=%s undo=%s done=%s" % [setup_ok, first_ok, clear_ok, gallery_ok, undo_ready, done_ok])
+		printerr("FAIL tutorial setup=%s first=%s clear=%s gallery=%s held=%s undo=%s done=%s" % [setup_ok, first_ok, clear_ok, gallery_ok, held, undo_ready, done_ok])
 
 
 func _test_slot_switch(game: Game) -> void:

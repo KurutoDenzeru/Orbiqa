@@ -109,7 +109,7 @@ func _ready() -> void:
 	_quit_hint.visible = false
 	add_child(_quit_hint)
 
-	_footer = _label("v1.1.0   ORIGINAL ART AND SOUND", 15, Color(0.55, 0.66, 0.92, 0.70), false)
+	_footer = _label("v1.0.0   ORIGINAL ART AND SOUND", 15, Color(0.55, 0.66, 0.92, 0.70), false)
 	_footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_footer.offset_top = -34.0
 	_footer.offset_bottom = -12.0

@@ -2,26 +2,22 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-out="build/archives"
+out="$root/build"
 mkdir -p "$out"
 rm -f "$out"/orbiqa-windows.zip "$out"/orbiqa-linux.zip "$out"/orbiqa-web.zip
-rm -f "$out"/orbiqa-macos-universal.zip "$out"/orbiqa-android.apk
 
-if [[ -f build/windows/orbiqa-blast.exe ]]; then
-  (cd build/windows && zip -9 -q -r "$root/$out/orbiqa-windows.zip" orbiqa-blast.exe orbiqa-blast.pck)
+if [[ -f "$out/orbiqa-windows.exe" ]]; then
+  (cd "$out" && zip -9 -q -r orbiqa-windows.zip orbiqa-windows.exe orbiqa-windows.pck)
 fi
-if [[ -f build/linux/orbiqa-blast.x86_64 ]]; then
-  (cd build/linux && zip -9 -q -r "$root/$out/orbiqa-linux.zip" orbiqa-blast.x86_64 orbiqa-blast.pck)
+if [[ -f "$out/orbiqa-linux.x86_64" ]]; then
+  (cd "$out" && zip -9 -q -r orbiqa-linux.zip orbiqa-linux.x86_64 orbiqa-linux.pck)
 fi
-if [[ -f build/web/index.html ]]; then
-  (cd build/web && zip -9 -q -r "$root/$out/orbiqa-web.zip" .)
-fi
-if [[ -f build/macos/orbiqa-blast.zip ]]; then
-  cp build/macos/orbiqa-blast.zip "$out/orbiqa-macos-universal.zip"
-fi
-if [[ -f build/orbiqa-blast.apk ]]; then
-  cp build/orbiqa-blast.apk "$out/orbiqa-android.apk"
+if [[ -f "$out/index.html" ]]; then
+  (cd "$out" && zip -9 -q -r orbiqa-web.zip \
+    index.html index.js index.pck index.wasm \
+    index.audio.worklet.js index.audio.position.worklet.js \
+    index.png index.icon.png index.apple-touch-icon.png)
 fi
 
-echo "Distribution archives:"
+echo "Release files:"
 du -h "$out"/* 2>/dev/null | sort -h

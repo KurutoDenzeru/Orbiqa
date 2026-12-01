@@ -705,7 +705,6 @@ func _place() -> void:
 	if tray.all(func(piece): return piece == null):
 		_deal_tray()
 		if not tutorial_active:
-			hud.show_banner("NEW TRAY", Color(0.55, 0.85, 1.0))
 			_play_sound("whoosh")
 	_check_game_over()
 
@@ -1225,6 +1224,8 @@ func _pointer_down(pos: Vector2) -> void:
 	var slot := tray_view.slot_at(pos)
 	if slot >= 0:
 		if selected_index == slot:
+			pointer_dragging = false
+			drag_moved = false
 			_rotate_piece(slot)
 			return
 		pointer_dragging = tray[slot] != null

@@ -5,9 +5,9 @@
 | Field | Value |
 | --- | --- |
 | Product name | Orbiqa Blast |
-| Version | 1.1.0 |
+| Version | 1.0.0 |
 | Android package | `com.orbiqa.blast` |
-| Android version code | 3 |
+| Android version code | 4 |
 | macOS bundle ID | `com.orbiqa.blast` |
 | Project icon | `res://icon.svg` |
 | Platform icon | `res://assets/art/icon_1024.png` |
@@ -27,10 +27,10 @@ The desktop and Web exports use the prebuilt templates. The Android export does 
 ## Build commands
 
 ```sh
-godot --headless --path . --export-release "Windows" build/windows/orbiqa-blast.exe
-godot --headless --path . --export-release "Linux" build/linux/orbiqa-blast.x86_64
-godot --headless --path . --export-release "macOS" build/macos/orbiqa-blast.zip
-godot --headless --path . --export-release "Web" build/web/index.html
+godot --headless --path . --export-release "Windows" build/orbiqa-windows.exe
+godot --headless --path . --export-release "Linux" build/orbiqa-linux.x86_64
+godot --headless --path . --export-release "macOS" build/orbiqa-macos-universal.zip
+godot --headless --path . --export-release "Web" build/index.html
 godot --headless --path . --export-debug "Android" build/orbiqa-blast.apk
 ```
 
@@ -38,9 +38,9 @@ Output:
 
 | Target | Files | Notes |
 | --- | --- | --- |
-| Windows | `orbiqa-blast.exe`, `orbiqa-blast.pck` | x86_64, unsigned |
-| Linux | `orbiqa-blast.x86_64`, `orbiqa-blast.pck` | x86_64 |
-| macOS | `orbiqa-blast.zip` | Universal app, unsigned |
+| Windows | `orbiqa-windows.exe`, `orbiqa-windows.pck` | x86_64, unsigned |
+| Linux | `orbiqa-linux.x86_64`, `orbiqa-linux.pck` | x86_64 |
+| macOS | `orbiqa-macos-universal.zip` | Universal app, unsigned |
 | Web | `index.html`, `index.js`, `index.wasm`, `index.pck`, worklets | Single-threaded |
 | Android | `orbiqa-blast.apk` | Arm64, debug signed, target SDK 36 |
 
@@ -48,7 +48,7 @@ The `build/` directory is ignored by Git.
 
 ## Windows
 
-The preset writes version 1.1.0.0 metadata to the executable. Code signing is disabled. To sign, set `codesign/enable=true` and provide an identity and certificate in the preset or environment.
+The preset writes version 1.0.0.0 metadata to the executable. Code signing is disabled. To sign, set `codesign/enable=true` and provide an identity and certificate in the preset or environment.
 
 ## Size
 
@@ -56,15 +56,15 @@ The game PCK is about 2.4 MB. The Godot runtime makes up almost all of each bina
 
 | Target | Raw file | Download archive |
 | --- | --- | --- |
-| Windows | 99 MB | 35 MB ZIP |
-| Linux | 71 MB | 28 MB ZIP |
-| macOS universal | 64 MB ZIP | 64 MB ZIP |
-| Web | 37 MB WASM | 12 MB ZIP |
+| Windows | 105 MB | 39 MB ZIP |
+| Linux | 71 MB | 30 MB ZIP |
+| macOS universal | 60 MB ZIP | 60 MB ZIP |
+| Web | 38 MB WASM | 12 MB ZIP |
 | Android | 30 MB APK | 30 MB APK |
 
-Run `tools/package.sh` after the exports. It writes the download archives to `build/archives`.
+Run `tools/package.sh` after the exports. It writes the download archives to `build/`.
 
-The Web archive is the Itch.io upload. The 37 MB WASM file compresses to about 12 MB. The browser downloads the compressed form when the host enables HTTP compression. The Web build needs no threads or cross-origin isolation headers.
+The Web archive is the Itch.io upload. The 38 MB WASM file compresses to about 12 MB. The browser downloads the compressed form when the host enables HTTP compression. The Web build needs no threads or cross-origin isolation headers.
 
 A custom Godot build can remove unused engine modules and reduce the raw binaries. That is a separate toolchain and not part of this project. Reducing the desktop raw size below the official template is not possible without it. The macOS template is universal, so the ZIP contains both Apple Silicon and Intel code.
 
@@ -87,7 +87,7 @@ Gatekeeper may block the unsigned build. Local development can run it from the t
 
 ## Web and Itch.io
 
-Upload the contents of `build/web` as a ZIP. The entry point is `index.html`.
+Upload `build/orbiqa-web.zip`. The entry point is `index.html`.
 
 - The build is single-threaded. Itch.io does not need `Cross-Origin-Opener-Policy` or `Cross-Origin-Embedder-Policy` headers.
 - The Web build uses the Compatibility renderer. WorldEnvironment glow is desktop-only. Additive glow sprites, vignette, MSAA, and sharpening work without a plugin.

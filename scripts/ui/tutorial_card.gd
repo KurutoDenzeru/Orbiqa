@@ -7,11 +7,11 @@ signal continued
 signal skipped
 
 const POWERUPS := [
-	{"kind": &"bomb", "title": "Bomb", "text": "Clears a 3 x 3 area."},
+	{"kind": &"bomb", "title": "Bomb", "text": "Clears a 3 × 3 area."},
 	{"kind": &"beam", "title": "Triple Beam", "text": "Clears its row plus the rows above and below."},
 	{"kind": &"color", "title": "Color Blast", "text": "Clears every block of that color."},
 	{"kind": &"cross", "title": "Cross Blast", "text": "Clears its row and column."},
-	{"kind": &"hammer", "title": "Hammer", "text": "Clears a 2 x 2 area."},
+	{"kind": &"hammer", "title": "Hammer", "text": "Clears a 2 × 2 area."},
 ]
 
 var _font: Font
@@ -22,7 +22,15 @@ var _body: Label
 var _hint: Label
 var _gallery: Control
 var _gallery_panel: PanelContainer
-var _continue_button: Button
+var _powerup_step: Label
+var _powerup_icon: TextureRect
+var _powerup_title: Label
+var _powerup_body: Label
+var _powerup_grid: GridContainer
+var _powerup_cells: Array[ColorRect] = []
+var _powerup_back: Button
+var _powerup_next: Button
+var _powerup_index := 0
 
 
 func _ready() -> void:
@@ -36,8 +44,8 @@ func _ready() -> void:
 
 
 func show_prompt(step: int, total: int, title: String, body: String, hint: String) -> void:
-	if _continue_button != null and _continue_button.has_focus():
-		_continue_button.release_focus()
+	if _powerup_next != null and _powerup_next.has_focus():
+		_powerup_next.release_focus()
 	_gallery.visible = false
 	_prompt.visible = true
 	visible = true
@@ -52,7 +60,9 @@ func show_powerups() -> void:
 	_prompt.visible = false
 	_gallery.visible = true
 	visible = true
-	_continue_button.grab_focus()
+	_powerup_index = 0
+	_show_powerup(0)
+	_powerup_next.grab_focus()
 	_layout.call_deferred()
 
 
@@ -101,7 +111,7 @@ func _build_gallery() -> void:
 	_gallery.visible = false
 	add_child(_gallery)
 	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.02, 0.07, 0.78)
+	dim.color = Color(0.01, 0.02, 0.07, 0.82)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_gallery.add_child(dim)
@@ -113,49 +123,127 @@ func _build_gallery() -> void:
 	_gallery_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.08, 0.20, 0.99), Color(0.55, 0.78, 1.0, 0.48), 20))
 	center.add_child(_gallery_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 9)
+	box.add_theme_constant_override("separation", 8)
 	_gallery_panel.add_child(box)
 	var heading := _label("POWERUPS", 28, Palette.TEXT, true)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(heading)
-	var intro := _label("Clear 3 lines to earn one. Tap a marked block or clear its line.", 16, Palette.TEXT_DIM, false)
+	var intro := _label("Earn one every 3 lines. Tap the marked block or clear its line.", 16, Palette.TEXT_DIM, false)
 	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(intro)
-	for info in POWERUPS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		box.add_child(row)
-		var icon := TextureRect.new()
-		icon.texture = GameTextures.powerup_texture(info["kind"])
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(40, 40)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(icon)
-		var text_box := VBoxContainer.new()
-		text_box.add_theme_constant_override("separation", 0)
-		text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(text_box)
-		var name_label := _label(String(info["title"]), 18, PowerupStock.ACCENTS[info["kind"]], true)
-		text_box.add_child(name_label)
-		var desc := _label(String(info["text"]), 15, Palette.TEXT_DIM, false)
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text_box.add_child(desc)
+	var step_row := HBoxContainer.new()
+	step_row.add_theme_constant_override("separation", 8)
+	box.add_child(step_row)
+	_powerup_step = _label("1 OF 5", 14, Palette.GOLD, true)
+	_powerup_step.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	step_row.add_child(_powerup_step)
+	var skip := _small_button("SKIP")
+	skip.custom_minimum_size = Vector2(72, 36)
+	skip.pressed.connect(func(): skipped.emit())
+	step_row.add_child(skip)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	box.add_child(head)
+	_powerup_icon = TextureRect.new()
+	_powerup_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_powerup_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_powerup_icon.custom_minimum_size = Vector2(54, 54)
+	_powerup_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(_powerup_icon)
+	var text_box := VBoxContainer.new()
+	text_box.add_theme_constant_override("separation", 0)
+	text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(text_box)
+	_powerup_title = _label("", 22, Palette.TEXT, true)
+	text_box.add_child(_powerup_title)
+	_powerup_body = _label("", 16, Palette.TEXT_DIM, false)
+	_powerup_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_box.add_child(_powerup_body)
+	_powerup_grid = GridContainer.new()
+	_powerup_grid.columns = 8
+	_powerup_grid.add_theme_constant_override("h_separation", 2)
+	_powerup_grid.add_theme_constant_override("v_separation", 2)
+	_powerup_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(_powerup_grid)
+	for i in 64:
+		var cell := ColorRect.new()
+		cell.custom_minimum_size = Vector2(20, 20)
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_powerup_grid.add_child(cell)
+		_powerup_cells.append(cell)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	box.add_child(buttons)
-	var skip := _small_button("SKIP")
-	skip.custom_minimum_size.y = 46
-	skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	skip.pressed.connect(func(): skipped.emit())
-	buttons.add_child(skip)
-	_continue_button = _small_button("GOT IT")
-	_continue_button.custom_minimum_size.y = 46
-	_continue_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_continue_button.focus_mode = Control.FOCUS_ALL
-	_continue_button.pressed.connect(func(): continued.emit())
-	buttons.add_child(_continue_button)
+	_powerup_back = _small_button("BACK")
+	_powerup_back.custom_minimum_size.y = 44
+	_powerup_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_powerup_back.focus_mode = Control.FOCUS_ALL
+	_powerup_back.pressed.connect(_previous_powerup)
+	buttons.add_child(_powerup_back)
+	_powerup_next = _small_button("NEXT")
+	_powerup_next.custom_minimum_size.y = 44
+	_powerup_next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_powerup_next.focus_mode = Control.FOCUS_ALL
+	_powerup_next.pressed.connect(_next_powerup)
+	buttons.add_child(_powerup_next)
+
+
+func _show_powerup(index: int) -> void:
+	_powerup_index = clampi(index, 0, POWERUPS.size() - 1)
+	var info: Dictionary = POWERUPS[_powerup_index]
+	var kind: StringName = info["kind"]
+	_powerup_step.text = "%d OF %d" % [_powerup_index + 1, POWERUPS.size()]
+	_powerup_icon.texture = GameTextures.powerup_texture(kind)
+	_powerup_title.text = String(info["title"])
+	_powerup_title.add_theme_color_override("font_color", PowerupStock.ACCENTS[kind])
+	_powerup_body.text = String(info["text"])
+	_powerup_back.disabled = _powerup_index == 0
+	_powerup_next.text = "GOT IT" if _powerup_index == POWERUPS.size() - 1 else "NEXT"
+	_preview_powerup(kind)
+
+
+func _next_powerup() -> void:
+	if _powerup_index >= POWERUPS.size() - 1:
+		continued.emit()
+		return
+	_show_powerup(_powerup_index + 1)
+	_powerup_next.grab_focus()
+
+
+func _previous_powerup() -> void:
+	if _powerup_index <= 0:
+		return
+	_show_powerup(_powerup_index - 1)
+	_powerup_next.grab_focus()
+
+
+func _preview_powerup(kind: StringName) -> void:
+	var accent: Color = PowerupStock.ACCENTS[kind]
+	var target_color := 5
+	for y in 8:
+		for x in 8:
+			var index := 1 + ((x * 2 + y * 3) % 8)
+			var affected := false
+			match kind:
+				&"bomb":
+					affected = absi(x - 3) <= 1 and absi(y - 3) <= 1
+				&"beam":
+					affected = y >= 2 and y <= 4
+				&"color":
+					affected = index == target_color
+				&"cross":
+					affected = x == 3 or y == 3
+				&"hammer":
+					affected = x >= 3 and x <= 4 and y >= 3 and y <= 4
+			var cell: ColorRect = _powerup_cells[y * 8 + x]
+			if affected:
+				cell.color = accent
+			elif index == 0:
+				cell.color = Color(0.10, 0.15, 0.31)
+			else:
+				cell.color = Palette.color_for(index).darkened(0.58)
 
 
 func _layout() -> void:

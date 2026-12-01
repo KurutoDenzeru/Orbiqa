@@ -202,6 +202,34 @@ func _on_frame() -> void:
 					printerr("FAIL right-click drag selected=%s dragging=%s bounds=%s" % [_selected(), game.pointer_dragging if game != null else false, bounds])
 					stage = -1
 					return
+				stage = 11
+		11:
+			if frames == 102:
+				var game := _game()
+				if game != null:
+					game.start_run()
+					var line := PieceShape.make(&"t_double_tap", [Vector2i(0, 0), Vector2i(0, 1)], 1.0, 2)
+					var tray: Array[PieceShape] = [line, null, null]
+					game.tray = tray
+					game.tray_view.set_pieces(tray)
+					start_pos = game.tray_view.to_global(Vector2(90, 0))
+			elif frames == 104:
+				_touch(0, true, start_pos)
+			elif frames == 106:
+				_touch(0, false, start_pos)
+			elif frames == 108:
+				_touch(0, true, start_pos)
+			elif frames == 110:
+				_touch(0, false, start_pos)
+			elif frames == 114:
+				var game := _game()
+				var bounds := game.tray[0].bounds() if game != null and game.tray[0] != null else Vector2i.ZERO
+				if game != null and game.board.filled_count() == 0 and game.selected_index == 0 and bounds == Vector2i(2, 1):
+					print("PASS double-tapping the tray rotates without placing")
+				else:
+					printerr("FAIL double tap filled=%d selected=%s bounds=%s" % [_filled(), _selected(), bounds])
+					stage = -1
+					return
 				quit()
 				return
 

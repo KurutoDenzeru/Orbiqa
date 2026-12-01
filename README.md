@@ -1,12 +1,14 @@
-![Orbiqa Blast banner](./docs/Banner.png)
+![Orbiqa Blast banner](./docs/Banner.webp)
 
 # 🧩 Orbiqa Blast — A brighter block puzzle
 
 [![Godot](https://shieldcn.dev/badge/Godot-4.7.2-478cbf.svg?variant=branded&size=xs&logo=godotengine)](https://godotengine.org)
-[![Platforms](https://shieldcn.dev/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Web%20%7C%20Android-22c55e.svg?variant=branded&size=xs)](#-downloads)
-[![Web](https://shieldcn.dev/badge/web-Itch.io-fa5c5c.svg?variant=branded&size=xs&logo=itchdotio)](#-downloads)
-[![Tests](https://shieldcn.dev/badge/tests-9%20passing-22c55e.svg?variant=branded&size=xs)](#-tests)
-[![Version](https://shieldcn.dev/badge/version-1.1.0-f5a623.svg?variant=branded&size=xs)](#)
+[![Windows](https://shieldcn.dev/badge/Windows-0078D6.svg?variant=branded&size=xs&logo=ri:FaWindows)](https://kurutodenzeru.itch.io/orbiqa-blast)
+[![Linux](https://shieldcn.dev/badge/Linux-FCC624.svg?variant=branded&size=xs&logo=linux)](https://kurutodenzeru.itch.io/orbiqa-blast)
+[![macOS](https://shieldcn.dev/badge/macOS-000000.svg?variant=branded&size=xs&logo=apple)](https://kurutodenzeru.itch.io/orbiqa-blast)
+[![Web](https://shieldcn.dev/badge/Web-2F6FED.svg?variant=branded&size=xs&logo=html5)](https://kurutodenzeru.itch.io/orbiqa-blast)
+[![Android](https://shieldcn.dev/badge/Android-3DDC84.svg?variant=branded&size=xs&logo=android)](https://kurutodenzeru.itch.io/orbiqa-blast)
+[![Play on Itch.io](https://shieldcn.dev/badge/Itch.io-Play%20now-fa5c5c.svg?variant=branded&size=xs&logo=itchdotio)](https://kurutodenzeru.itch.io/orbiqa-blast)
 
 An 8×8 block puzzle that grows to 10×10. Place three-piece groups, clear rows and columns, chain combos, and use earned field powerups. The game art, UI, and audio are original and procedural. Third-party fonts and controller glyphs are credited below.
 
@@ -89,19 +91,19 @@ Read [ARCHITECTURE.md](./ARCHITECTURE.md) for the diagram and a plain-language w
 
 | Target | Raw file | Download archive |
 |---|---|---|
-| Windows x86_64 | 99 MB | **35 MB** |
-| Linux x86_64 | 71 MB | **28 MB** |
-| macOS universal | 64 MB | **64 MB** |
-| Web / Itch.io | 37 MB WASM | **12 MB** |
+| Windows x86_64 | 105 MB | **39 MB** |
+| Linux x86_64 | 71 MB | **30 MB** |
+| macOS universal | 60 MB | **60 MB** |
+| Web / Itch.io | 38 MB WASM | **12 MB** |
 | Android arm64 | 30 MB APK | **30 MB** |
 
-The game data is about 2.4 MB. The Godot runtime is most of each desktop and Android binary. Archives are written to `build/archives`.
+The game data is about 2.4 MB. The Godot runtime is most of each desktop and Android binary. All exports and archives stay in `build/`.
 
 ```sh
-godot --headless --path . --export-release "Windows" build/windows/orbiqa-blast.exe
-godot --headless --path . --export-release "Linux" build/linux/orbiqa-blast.x86_64
-godot --headless --path . --export-release "macOS" build/macos/orbiqa-blast.zip
-godot --headless --path . --export-release "Web" build/web/index.html
+godot --headless --path . --export-release "Windows" build/orbiqa-windows.exe
+godot --headless --path . --export-release "Linux" build/orbiqa-linux.x86_64
+godot --headless --path . --export-release "macOS" build/orbiqa-macos-universal.zip
+godot --headless --path . --export-release "Web" build/index.html
 tools/package.sh
 ```
 
@@ -112,9 +114,9 @@ godot --headless --path . --export-debug "Android" build/orbiqa-blast.apk
 adb install -r build/orbiqa-blast.apk
 ```
 
-The package is `com.orbiqa.blast`, version `1.1.0` (code 3), arm64, target SDK 36. Signing, notarization, and Itch.io notes are in [docs/DISTRIBUTION.md](./docs/DISTRIBUTION.md).
+The package is `com.orbiqa.blast`, version `1.0.0` (code 4), arm64, target SDK 36. Signing, notarization, and Itch.io notes are in [docs/DISTRIBUTION.md](./docs/DISTRIBUTION.md).
 
-The Web build is the playable HTML. Upload `build/archives/orbiqa-web.zip` to Itch.io, and keep `index.html` as the entry point. It is single-threaded and needs no special headers. WorldEnvironment glow is desktop-only; additive glow sprites, vignette, MSAA, and sharpening work on the web.
+The Web build is the playable HTML. Upload `build/orbiqa-web.zip` to Itch.io, and keep `index.html` as the entry point. It is single-threaded and needs no special headers. WorldEnvironment glow is desktop-only; additive glow sprites, vignette, MSAA, and sharpening work on the web.
 
 The desktop window, editor Game tab, and wide Web view use a **1280×720** frame. On a wide screen the Web canvas keeps a 16:9 frame; a portrait browser fills the screen. Set an Itch.io embed to **1280×720** (or **960×600**) for the intended size. Quit on Web returns to the main menu instead of stopping the browser loop.
 
